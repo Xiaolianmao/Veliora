@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Veliora</title>
+    <title>光屿</title>
     <link rel="icon" href="image/logo.png">
     <link rel="stylesheet" href="css/tv.css?v=26">
 </head>
@@ -11,10 +11,11 @@
 
     <!-- 顶部导航 -->
     <header class="tv-topbar" id="topbar">
-        <div class="tv-logo"><img src="image/logo.png" alt="">Veliora</div>
+        <div class="tv-logo"><img src="image/logo.png" alt="">光屿</div>
         <nav class="tv-nav" id="navMenu">
             <button class="focusable active" data-nav="home">首页</button>
             <button class="focusable" data-nav="discover">发现</button>
+            <button class="focusable" data-nav="live">直播</button>
             <button class="focusable" data-nav="search"><svg class="mi" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg> 搜索</button>
             <button class="focusable icon-btn" data-nav="history" id="navHistory" title="观看历史" aria-label="观看历史">
                 <!-- Material Design Icons: history -->
@@ -30,7 +31,7 @@
         <section class="tv-hero" id="hero">
             <div class="tv-hero-bg" id="heroBg"></div>
             <div class="tv-hero-bg-sharp" id="heroBgSharp"></div>
-            <h1 class="tv-hero-title" id="heroTitle">Veliora</h1>
+            <h1 class="tv-hero-title" id="heroTitle">光屿</h1>
             <div class="tv-hero-meta" id="heroMeta"></div>
             <p class="tv-hero-desc" id="heroDesc">遥控器方向键浏览 · OK 键播放 · 返回键退出</p>
             <div class="tv-hero-actions">
@@ -53,6 +54,7 @@
         <div class="tv-grid"><div class="grid-scroll" id="discResults"></div></div>
     </section>
 
+    <section class="tv-view" id="viewLive"><div class="live-heading"><h2>电视直播</h2><p>央视频道 · 卫视频道 · 其他频道</p></div><div class="chips" id="liveFilters"></div><div id="liveStatus" class="live-status"></div><div class="live-grid" id="liveChannels"></div></section>
     <!-- 搜索 -->
     <section class="tv-view" id="viewSearch">
         <div class="search-head">

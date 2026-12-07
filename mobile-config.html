@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#141414">
-<title>Veliora · 片源管理</title>
+<title>光屿 · 片源管理</title>
 <style>
 :root{--bg:#141414;--panel:#2a2a2a;--surface:#202020;--text:#fff;--dim:#b3b3b3;--red:#e50914;--line:#373737;--font:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}html{background:var(--bg)}body{margin:0;color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased;background:radial-gradient(ellipse at 85% -12%,rgba(229,9,20,.18),transparent 42%),var(--bg);min-height:100vh}
@@ -42,29 +42,31 @@ footer{text-align:center;color:#686868;font-size:12px;padding:26px 10px 0}
 </style>
 </head>
 <body>
-<header><div class="brand">Veliora</div><div class="tag">手机片源管理</div></header>
+<header><div class="brand">光屿</div><div class="tag">手机片源管理</div></header>
 <main>
 <section class="hero">
-<div class="eyebrow">PERSONAL MEDIA MANAGER · 私人影视配置</div>
+<div class="eyebrow">私人影视配置</div>
 <h1>我的影视片源</h1>
 <p>将电影、电视剧资源地址粘贴到下方，保存后自动同步到电视。无需账号，无需云端后台。</p>
 <div class="status"><span id="statusDot" class="dot"></span><span id="statusText">正在连接电视…</span></div>
 </section>
-<div class="section-head"><h2>点播资源</h2><span class="counter" id="counter">0 / 5</span></div>
-<div class="sources" id="sources"><div class="empty">正在读取电视上的片源…</div></div>
+<div class="section-head"><h2>片源管理</h2><span class="counter" id="counter">0 / 5</span></div>
+<div class="row-actions"><button class="btn" id="vodTab">点播</button><button class="btn" id="liveTab">直播</button></div><div class="source" style="margin:14px 0"><label class="field"><span>批量导入 · 每行一个网址或 名称,网址</span><textarea id="batch" rows="4" style="width:100%;background:#161616;color:white;border:1px solid #444;padding:12px;border-radius:4px" placeholder="粘贴多行地址"></textarea></label><button class="btn" id="batchAdd">批量添加</button></div><div class="sources" id="sources"><div class="empty">正在读取电视上的片源…</div></div>
 <div class="row-actions">
 <button id="add" type="button" class="btn ghost">＋ 添加片源</button>
 <button id="save" type="button" class="btn primary">保存并同步到电视</button>
 </div>
-<div class="tip">支持苹果 CMS V10 点播接口；电视直播列表需要单独的直播功能，不能填在这里。手机与电视需连接可互通的同一局域网；请不要将电视上的配对二维码分享给陌生人。</div>
-<footer>Veliora · 本地连接 · 不经过第三方配置服务器</footer>
+<div class="tip">点播支持苹果 CMS V10 接口，直播支持 M3U 频道列表。请在对应栏目添加你有权使用的资源。手机与电视需连接可互通的同一局域网；请不要将电视上的配对二维码分享给陌生人。</div>
+<footer>光屿 · 本地连接 · 不经过第三方配置服务器</footer>
 </main>
 <div id="message" role="status"></div>
 <script>
 (function(){
 "use strict";
 var secret="__PAIRING_TOKEN__";
-var sources=[];
+var sources=[],kind='vod',loaded=false;
+function limit(){return kind==='live'?10:50;}
+function visible(){return sources.filter(s=>s.kind===kind);}
 var nodes=document.getElementById("sources");
 var counter=document.getElementById("counter");
 var statusText=document.getElementById("statusText");
@@ -84,22 +86,22 @@ function field(label,value,type,placeholder,onInput){
  wrapper.appendChild(title);wrapper.appendChild(input);return wrapper;
 }
 function render(){
- nodes.replaceChildren();counter.textContent=sources.length+" / 5";add.disabled=sources.length>=5;
- if(!sources.length){var empty=document.createElement("div");empty.className="empty";empty.textContent="还没有片源，点击下方「添加片源」开始。";nodes.appendChild(empty);}
- sources.forEach(function(item,i){
+ nodes.textContent="";counter.textContent=visible().length+" / "+limit();add.disabled=!loaded||visible().length>=limit();document.getElementById("vodTab").style.borderColor=kind==="vod"?"#e50914":"#454545";document.getElementById("liveTab").style.borderColor=kind==="live"?"#e50914":"#454545";
+ if(!visible().length){var empty=document.createElement("div");empty.className="empty";empty.textContent="还没有片源，点击下方「添加片源」开始。";nodes.appendChild(empty);}
+ visible().forEach(function(item,i){
   var card=document.createElement("div");card.className="source";
   var top=document.createElement("div");top.className="source-top";
   var num=document.createElement("span");num.className="source-index";num.textContent="片源 "+String(i+1).padStart(2,"0");
   var del=document.createElement("button");del.type="button";del.className="del";del.textContent="删除";
-  del.addEventListener("click",function(){sources.splice(i,1);render();});
+  del.addEventListener("click",function(){sources.splice(sources.indexOf(item),1);render();});
   top.appendChild(num);top.appendChild(del);
   card.appendChild(top);
   card.appendChild(field("名称",item.name,"text","例如：我的点播源",function(v){item.name=v;}));
-  card.appendChild(field("点播接口地址",item.url,"url","https://example.com/api.php/provide/vod",function(v){item.url=v;}));
+  card.appendChild(field(kind==="live"?"直播列表网址":"点播接口地址",item.url,"url",kind==="live"?"https://example.com/tv.m3u":"https://example.com/api.php/provide/vod",function(v){item.url=v;}));
   var check=document.createElement("label");check.className="switch-line";
   var cb=document.createElement("input");cb.type="checkbox";cb.checked=item.enabled!==false;
   cb.addEventListener("change",function(){item.enabled=cb.checked;});
-  var caption=document.createElement("span");caption.textContent="启用此片源参与搜索";
+  var caption=document.createElement("span");caption.textContent=kind==="live"?"启用直播列表":"启用此片源参与搜索";
   check.appendChild(cb);check.appendChild(caption);card.appendChild(check);
   nodes.appendChild(card);
  });
@@ -109,12 +111,15 @@ function api(method,data){
  .then(function(r){return r.json().then(function(body){if(!r.ok)throw Error(body.error||"连接失败");return body;});});
 }
 add.addEventListener("click",function(){
- if(sources.length>=5){notify("最多添加5个片源",true);return;}
- sources.push({name:"",url:"",enabled:true,isAdult:false});
+ if(!loaded||visible().length>=limit()){notify("已达到数量上限",true);return;}
+ sources.push({name:"",url:"",enabled:true,isAdult:false,kind:kind});
  render();
  var last=nodes.lastElementChild;if(last){var input=last.querySelector("input");if(input)input.focus();}
 });
-save.addEventListener("click",function(){
+document.getElementById("vodTab").onclick=function(){kind="vod";render();};
+document.getElementById("liveTab").onclick=function(){kind="live";render();};
+document.getElementById("batchAdd").onclick=function(){if(!loaded)return;var n=0;document.getElementById("batch").value.split(/\r?\n/).forEach(function(line){line=line.trim();var match=line.match(/https?:\/\/\S+/i);if(!match||visible().length>=limit())return;var url=match[0].replace(/\/$/,"");if(sources.some(s=>s.kind===kind&&s.url===url))return;var name=line.slice(0,match.index).replace(/[,，\s]+$/,"").trim()||new URL(url).hostname;sources.push({name:name.slice(0,45),url:url,enabled:true,isAdult:false,kind:kind});n++;});render();notify("新增 "+n+" 条片源");};
+save.addEventListener("click",function(){if(!loaded)return;
  for(var i=0;i<sources.length;i++){
   var source=sources[i];
   if(!source.name.trim()){notify("请填写第"+(i+1)+"个片源名称",true);return;}
@@ -123,15 +128,15 @@ save.addEventListener("click",function(){
  save.disabled=true;save.textContent="正在同步…";
  api("POST",{sources:sources}).then(function(){
   status("电视已连接 · 更改已保存",true);notify("保存成功，电视片源已更新");
- }).catch(function(e){status("连接异常，请在电视打开 Veliora",false);notify(e.message,true);})
+ }).catch(function(e){status("连接异常，请在电视打开 光屿",false);notify(e.message,true);})
  .finally(function(){save.disabled=false;save.textContent="保存并同步到电视";});
 });
 api("GET").then(function(v){
  var active=Array.isArray(v.selected)?v.selected:[];
  sources=(Array.isArray(v.sources)?v.sources:[]).map(function(s,i){
-  return {name:s.name||"",url:s.url||"",isAdult:!!s.isAdult,enabled:active.indexOf("custom_"+i)>=0};
+  return {name:s.name||"",url:s.url||"",isAdult:!!s.isAdult,enabled:active.indexOf("custom_"+i)>=0,kind:"vod"};
  });
- render();status("电视已连接 · 可以编辑",true);
+ sources=sources.concat((Array.isArray(v.liveSources)?v.liveSources:[]).map(s=>({...s,kind:"live"})));loaded=true;render();status("电视已连接 · 可以编辑",true);
 }).catch(function(e){status("连接失败",false);nodes.textContent="读取失败："+e.message;notify(e.message,true);});
 })();
 </script>

@@ -141,7 +141,7 @@ internal class LocalConfigServer(
                         else respond(socket, 200, data, "application/json; charset=utf-8")
                     } else if (method == "POST") {
                         val len = headers["content-length"]?.toIntOrNull() ?: -1
-                        if (len !in 1..16000) {
+                        if (len !in 1..140000) {
                             respond(socket, 400, "{\"error\":\"请求数据大小无效\"}", "application/json; charset=utf-8")
                             return
                         }
@@ -151,8 +151,8 @@ internal class LocalConfigServer(
                                 respond(socket, 400, "{\"error\":\"内容格式错误\"}", "application/json; charset=utf-8")
                                 return
                             }
-                        if (sources.length() > 5) {
-                            respond(socket, 400, "{\"error\":\"最多保存5个片源\"}", "application/json; charset=utf-8")
+                        if (sources.length() > 60) {
+                            respond(socket, 400, "{\"error\":\"最多保存60个片源\"}", "application/json; charset=utf-8")
                             return
                         }
                         val cleaned = JSONArray()
@@ -172,13 +172,14 @@ internal class LocalConfigServer(
                             }
                             cleaned.put(JSONObject()
                                 .put("name", name).put("url", url)
+                                .put("kind", if (item.optString("kind") == "live") "live" else "vod")
                                 .put("isAdult", item.optBoolean("isAdult", false))
                                 .put("enabled", item.optBoolean("enabled", true)))
                         }
                         if (writeSources(cleaned)) {
                             respond(socket, 200, "{\"ok\":true}", "application/json; charset=utf-8")
                         } else {
-                            respond(socket, 503, "{\"error\":\"电视同步失败，请保持Veliora在前台重试\"}", "application/json; charset=utf-8")
+                            respond(socket, 503, "{\"error\":\"电视同步失败，请保持光屿在前台重试\"}", "application/json; charset=utf-8")
                         }
                     } else respond(socket, 405, "不支持的请求")
                 }

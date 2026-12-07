@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Veliora 电视版 —— 遥控器交互层
+   光屿 电视版 —— 遥控器交互层
    底层数据完全复用主项目：
      - 豆瓣推荐:  fetchDoubanData()          (js/douban.js)
      - 搜索/详情:  fetch('/api/search'|'/api/detail')  (js/api.js 拦截)
@@ -140,7 +140,7 @@
         }
         const out = [];
         for (const el of list) {
-            if (el.offsetParent === null) continue;
+            if (el.offsetParent === null || el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
             const rect = el.getBoundingClientRect();
             if (rect.width > 0) out.push({ el, rect });
         }
@@ -151,7 +151,8 @@
 
     let heroFollowTimer = null;
     function setFocus(el, scroll = true, rect = null) {
-        if (!el) return;
+        if (!el || el === current && el.classList.contains('focused')) return;
+        clearTimeout(heroFollowTimer);
         if (current) current.classList.remove('focused');
         current = el;
         el.classList.add('focused');
@@ -301,6 +302,7 @@
         // 焦点所在节点被重渲染移除时（如药丸区刷新），其 rect 全为 0，会把方向判断带偏
         if (current && (!current.isConnected || current.offsetParent === null)) current = null;
         if (fastNavigate(dir)) return;
+        if (current && current.parentElement && current.parentElement.classList.contains('tv-row-track') && (dir === 'left' || dir === 'right')) return;
 
         const items = focusableRects();
         if (!current) {
@@ -325,7 +327,11 @@
             let primary, cross;
             if (dir === 'left' || dir === 'right') { primary = Math.abs(dx); cross = Math.abs(dy); }
             else { primary = Math.abs(dy); cross = Math.abs(dx); }
-            const score = primary + cross * 2.5;
+            const horizontal = dir === 'left' || dir === 'right';
+            const overlap = horizontal ? Math.min(from.bottom,r.bottom)-Math.max(from.top,r.top) : Math.min(from.right,r.right)-Math.max(from.left,r.left);
+            if (horizontal && (overlap <= 0 || cross > Math.max(from.height,r.height)*0.65)) continue;
+            if (!horizontal && Math.abs(dy) < Math.min(from.height,r.height)*0.5) continue;
+            const score = primary + cross * (horizontal ? 4 : 1.3) + (overlap > 0 ? 0 : 70);
             if (score < bestScore) { bestScore = score; best = el; bestRect = r; }
         }
         // 从键盘进拼音候选栏：落在第一个字（最常用的那个），而不是正上方碰巧对着的字
@@ -374,7 +380,7 @@
     function showView(name, restoreFocus) {
         state.view = name;
         document.querySelectorAll('.tv-view').forEach(v => v.classList.remove('active'));
-        const map = { home: 'viewHome', discover: 'viewDiscover', search: 'viewSearch', detail: 'viewDetail', settings: 'viewSettings', history: 'viewHistory' };
+        const map = { home: 'viewHome', discover: 'viewDiscover', search: 'viewSearch', detail: 'viewDetail', settings: 'viewSettings', history: 'viewHistory', live: 'viewLive' };
         document.getElementById(map[name]).classList.add('active');
         // 顶部导航高亮
         document.querySelectorAll('#navMenu .focusable').forEach(b =>
@@ -387,6 +393,7 @@
         else if (name === 'search') renderSearchHistoryChips();
         else if (name === 'settings') renderSettings();
         else if (name === 'history') renderHistoryView();
+        else if (name === 'live') renderLive();
         // 默认焦点
         setTimeout(() => {
             const back = typeof restoreFocus === 'function' ? restoreFocus() : null;
@@ -395,6 +402,7 @@
             else if (name === 'discover') setFocus(document.querySelector('#discForm .chip'));
             else if (name === 'search') setFocus(document.querySelector('#keyboard .key'));
             else if (name === 'settings') setFocus(document.querySelector('#srcActions .chip'));
+            else if (name === 'live') setFocus(document.querySelector('#liveFilters .focusable'));
             else if (name === 'history') setFocus(document.querySelector('#historyGrid .tv-tile') || document.getElementById('navHistory'));
             else if (name === 'detail') setFocus(document.querySelector('#sourceTabs .source-tab') || document.querySelector('#episodes .ep'));
         }, 60);
@@ -479,7 +487,7 @@
     // 首页按返回不直接退 App：遥控器上返回键很容易多按一下，先弹确认。
     // 确认框开着时 optGate.active 为真，再按返回走上面的 busy 分支＝取消。
     async function confirmExit() {
-        const ok = await optGate.open('退出 Veliora？', [
+        const ok = await optGate.open('退出 光屿？', [
             { text: '取消', value: null },
             { text: '退出', value: true, cls: 'warn' },
         ]);
@@ -544,7 +552,7 @@
                 无法加载豆瓣推荐（可能是网络/代理问题）。<br>你仍可使用顶部「搜索」直接查找影片。</div>`;
         }
         // 首次焦点
-        setFocus(document.querySelector('#rows .tv-tile') || document.getElementById('heroPlay'));
+        if (state.view === 'home' && (!current || !current.isConnected || current.id === 'heroPlay')) setFocus(document.querySelector('#rows .tv-tile') || document.getElementById('heroPlay'));
     }
 
     // 豆瓣接口默认给 s_ratio_poster 小图；升级到 l_ratio_poster 大图（非豆瓣 URL 原样返回）
@@ -554,7 +562,11 @@
             .replace('/m_ratio_poster/', '/l_ratio_poster/');
     }
 
+    let heroIdentity = '';
     function setHero(item) {
+        const identity = String(item.id || item.title) + '|' + String(item.cover || '');
+        if (identity === heroIdentity) return;
+        heroIdentity = identity;
         const bg = document.getElementById('heroBg');
         // 右侧清晰主图层要大图（小图铺满 Billboard 会糊）
         const cover = hdCover(item.cover);
@@ -562,27 +574,27 @@
         if (sharp) sharp.style.backgroundImage = cover ? `url("${proxyImg(cover)}")` : '';
         // 底层氛围图是 blur(18px) 糊掉的，用原图（豆瓣小图）就够：省掉一张大图的
         // 下载与解码，电视上焦点每停一次都要换这张图，差别很明显
-        bg.style.backgroundImage = item.cover ? `url("${proxyImg(item.cover)}")` : '';
-        document.getElementById('heroTitle').textContent = item.title || 'Veliora';
+        bg.style.backgroundImage = '';
+        document.getElementById('heroTitle').textContent = item.title || '光屿';
         document.getElementById('heroMeta').innerHTML =
             (item.rate ? `<span class="rate">★ ${item.rate}</span>` : '') +
             `<span>豆瓣推荐</span>`;
         document.getElementById('heroDesc').textContent = '按 OK 键搜索并播放该影片';
         const open = () => openDetailByTitle(item.title, item.cover);
         document.getElementById('heroPlay').onclick = open;
-        document.getElementById('heroInfo').onclick = open;
+        document.getElementById('heroInfo').onclick = () => showMovieInfo(item);
     }
 
     function makeCard(item, portrait) {
         const tile = document.createElement('div');
         tile.className = 'tv-tile focusable' + (portrait ? ' portrait' : '');
-        const safeTitle = (item.title || '').replace(/"/g, '&quot;');
+        const safeTitle = esc(item.title || '');
         tile.innerHTML = `
             <div class="thumb">
                 <img src="${proxyImg(item.cover)}" loading="lazy"
                      onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';this.parentElement.classList.add('noimg');">
                 <div class="fallback" style="display:none">${safeTitle}</div>
-                ${item.rate ? `<div class="badge">★ ${item.rate}</div>` : ''}
+                ${item.rate ? `<div class="badge">★ ${esc(String(item.rate))}</div>` : ''}
                 <div class="cap"><div class="cap-title">${safeTitle}</div></div>
             </div>`;
         if (!portrait) tile._doubanItem = item;   // 供 Billboard 焦点跟随使用（仅首页）
@@ -1249,6 +1261,7 @@
     const YELLOW_BANNED = ['伦理片', '福利', '里番动漫', '门事件', '萝莉少女', '制服诱惑', '国产传媒', 'cosplay', '黑丝诱惑', '无码', '日本无码', '有码', '日本有码', 'SWAG', '网红主播', '色情片', '同性片', '福利视频', '福利片'];
 
     function applyYellowFilter(list) {
+        list = (list || []).filter(item => item && item.vod_id != null && item.vod_name && !/范明明直播|最新网址|永久发布页|加群领取|扫码观看|广告专用|访问域名|备用网址/i.test(String(item.vod_name)));
         if (localStorage.getItem('yellowFilterEnabled') !== 'true') return list;
         return list.filter(item => {
             const typeName = item.type_name || '';
@@ -1472,12 +1485,14 @@
     function renderSourceTabs() {
         const tabs = document.getElementById('sourceTabs');
         const { results, selectedIdx, pendingSources } = state.detail;
+        const focusedIndex = current && current.parentElement === tabs ? current.dataset.sourceIndex : null;
         tabs.innerHTML = '';
         results.forEach((r, i) => {
             const t = document.createElement('div');
             const on = i === selectedIdx;
             t.className = 'source-tab focusable' + (on ? ' selected' : '');
-            const label = (r.source_name || '源' + (i + 1)) + (r.vod_remarks ? ' · ' + r.vod_remarks : '');
+            t.dataset.sourceIndex = String(i);
+            const label = sourceLabel(r.source_code) || '源' + (i + 1);
             // 选中的那个带播放图标：提示「再按一次 OK 就开播」
             if (on) t.innerHTML = icon('play') + ' ' + esc(label);
             else t.textContent = label;
@@ -1498,12 +1513,14 @@
             t.textContent = name;
             tabs.appendChild(t);
         });
+        if (focusedIndex !== null && state.view === 'detail') setFocus(tabs.querySelector('[data-source-index="'+focusedIndex+'"]') || tabs.querySelector('.focusable'), false);
     }
 
     async function loadEpisodes(idx) {
         const r = state.detail.results[idx];
         const token = detailToken;
         const wrap = document.getElementById('episodes');
+        state.detail.episodes = [];
         wrap.innerHTML = `<div style="grid-column:1/-1;color:var(--text-dim)">加载剧集…</div>`;
         try {
             // 自定义源与 player.js 同约定：source=custom + customApi=地址
@@ -1529,8 +1546,8 @@
                 proxyImg(state.detail.doubanCover || info.cover || r.vod_pic);
             document.getElementById('detailTitle').textContent = info.title || r.vod_name || state.query;
             document.getElementById('detailMeta').innerHTML =
-                [info.year, info.area, info.type, r.source_name].filter(Boolean)
-                    .map(x => `<span>${x}</span>`).join('　');
+                [info.year, info.area, info.type, sourceLabel(r.source_code)].filter(Boolean)
+                    .map(x => `<span>${esc(String(x))}</span>`).join('　');
             document.getElementById('detailDesc').textContent =
                 (info.desc || '').replace(/<[^>]+>/g, '') || '暂无简介';
 
@@ -2107,15 +2124,17 @@
             '<div style="font-weight:800;font-size:1.35em;color:#fff;margin-bottom:12px">手机扫码配置片源</div>' +
             '<div style="display:flex;justify-content:center;margin:8px auto 10px">' +
             '<img style="width:200px;height:200px;max-height:39vh;background:#fff;padding:8px;border-radius:6px" src="' + esc(info.qr) + '" alt="片源管理二维码"></div>' +
-            '<div style="font-size:.75em;color:#bbb;line-height:1.6">手机与电视连接同一个局域网，扫码后粘贴片源网址并保存。<br>网页的视觉风格与 Veliora 保持一致。</div>' +
+            '<div style="font-size:.75em;color:#bbb;line-height:1.6">手机与电视连接同一个局域网，扫码后粘贴片源网址并保存。<br>网页的视觉风格与 光屿 保持一致。</div>' +
             '<div style="font-size:.65em;color:#aaa;margin-top:9px">' + esc(info.url.split('?')[0]) + '</div>',
             [{ text: '关闭', value: true }]);
     }
 
     // 手机提交新配置后直接刷新电视片源状态，不必退出或重装应用。
     window.velioraReloadSources = function () {
-        state.homeStale = true;
-        renderSettings();
+        syncYellowFilterWithAdult();
+        liveCache = null;
+        if (state.view === 'settings') renderSettings();
+        if (state.view === 'live') renderLive(true);
         toast('手机片源配置已同步');
     };
 
@@ -2140,7 +2159,6 @@
                 customDelMode ? 'warn' : (sel.has(key) ? 'on' : ''),
                 customDelMode ? 'close' : (sel.has(key) ? 'check' : null)));
         });
-        box.appendChild(chipBtn('添加自定义源', addCustomSource, null, 'add'));
         box.appendChild(chipBtn('手机扫码配置', openPhoneConfiguration, null, 'upload'));
         if (customs.length) {
             box.appendChild(chipBtn(customDelMode ? '完成' : '删除源', () => {
@@ -2262,20 +2280,20 @@
 
     async function exportConfig() {
         const items = {};
-        ['selectedAPIs', 'customAPIs', 'yellowFilterEnabled', 'adFilteringEnabled',
+        ['selectedAPIs', 'customAPIs', 'liveSources', 'yellowFilterEnabled', 'adFilteringEnabled',
          'doubanEnabled', 'hasInitializedDefaults', 'viewingHistory', SEARCH_HISTORY_KEY]
             .forEach(key => {
                 const v = localStorage.getItem(key);
                 if (v !== null) items[key] = v;
             });
         const times = Date.now().toString();
-        const config = { name: 'Veliora-Settings', time: times, cfgVer: '1.0.0', data: items };
+        const config = { name: '光屿-Settings', time: times, cfgVer: '1.0.0', data: items };
         config.hash = await sha256Hex(JSON.stringify(config.data));
         const blob = new Blob([JSON.stringify(config)], { type: 'text/plain;charset=utf-8' });
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'Veliora-Settings_' + times + '.json';
+        a.download = '光屿-Settings_' + times + '.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -2285,7 +2303,7 @@
 
     async function applyImportedConfig(config) {
         // 兼容改名前导出的 LibreTV-Settings 备份
-        if (!config || !['Veliora-Settings', 'LibreTV-Settings'].includes(config.name)) throw new Error('配置文件格式不正确');
+        if (!config || !['光屿-Settings', 'Veliora-Settings', 'LibreTV-Settings'].includes(config.name)) throw new Error('配置文件格式不正确');
         const dataHash = await sha256Hex(JSON.stringify(config.data));
         if (dataHash !== config.hash) throw new Error('配置文件哈希值不匹配');
         for (const item in config.data) localStorage.setItem(item, config.data[item]);
@@ -2334,7 +2352,7 @@
         await optGate.open(`
             <div class="disclaimer-text">
                 <h3>使用声明</h3>
-                <p><b>服务性质：</b>Veliora 仅提供视频搜索服务，不直接提供、存储或上传任何视频内容，所有搜索结果均来自第三方公开接口。</p>
+                <p><b>服务性质：</b>光屿 仅提供视频搜索服务，不直接提供、存储或上传任何视频内容，所有搜索结果均来自第三方公开接口。</p>
                 <p><b>用户责任：</b>使用本服务时须遵守相关法律法规，不得利用搜索结果从事侵权行为。</p>
                 <p><b>内容过滤：</b>可在「设置」中开启黄色内容过滤与广告过滤。</p>
             </div>`,
@@ -2488,6 +2506,102 @@
     // ============================================================
     //  14. 顶部导航绑定 + 启动
     // ============================================================
+
+    // 直播独立配置；不参与点播聚合搜索。
+    let liveCache = null, liveGeneration = 0, liveGroup = '全部';
+    function parseLiveList(text) {
+        const channels = [];
+        let pending = null;
+        for (const raw of String(text || '').replace(/^\uFEFF/,'').split(/\r?\n/)) {
+            const line = raw.trim();
+            if (!line) continue;
+            if (line.startsWith('#EXTINF:')) {
+                const at = line.lastIndexOf(',');
+                pending = {name: at >= 0 ? line.slice(at+1).trim() : '', group: (line.match(/group-title="([^"]*)"/i)||[])[1] || ''};
+            } else if (/^https?:\/\//i.test(line) && pending) {
+                if (pending.name) channels.push({...pending,url:line});
+                pending = null;
+            } else if (!line.startsWith('#')) {
+                const at = line.indexOf(',');
+                if (at > 0 && /^https?:\/\//i.test(line.slice(at+1).trim())) channels.push({name:line.slice(0,at).trim(),group:'',url:line.slice(at+1).trim()});
+            }
+        }
+        return channels;
+    }
+    function liveCategory(c) {
+        return /CCTV|央视|中央电视|中央台|CGTN/i.test(c.name+' '+c.group) ? '央视' : /卫视/.test(c.name+' '+c.group) ? '卫视' : '其他';
+    }
+    function renderLiveChannels() {
+        const box = document.getElementById('liveChannels');
+        box.textContent = '';
+        const channels = (liveCache || []).filter(c=>liveGroup==='全部'||c.category===liveGroup);
+        const fragment = document.createDocumentFragment();
+        channels.slice(0,600).forEach(c=>{
+            const b = document.createElement('button');
+            b.className = 'live-channel focusable';
+            b.textContent = c.name;
+            const sub = document.createElement('span');sub.textContent = c.category+' · '+c.urls.length+' 条线路';b.appendChild(sub);
+            b.onclick = async ()=>{
+                let url = c.urls[0];
+                if (c.urls.length>1) url = await optGate.open(esc(c.name)+' · 选择线路',c.urls.map((v,i)=>({text:'线路 '+(i+1),value:v})));
+                if (!url) {setFocus(b,false);return;}
+                localStorage.setItem('currentEpisodes',JSON.stringify([url]));
+                window.location.href='player.html?'+new URLSearchParams({url,title:c.name,index:'0',position:'0',live:'1',returnUrl:'index.html'}).toString();
+            };
+            fragment.appendChild(b);
+        });
+        box.appendChild(fragment);
+        document.getElementById('liveStatus').textContent = channels.length ? '共 '+channels.length+' 个频道' : '暂无频道，请在手机扫码配置中添加有效的直播列表。';
+    }
+    async function renderLive(force=false) {
+        const filters=document.getElementById('liveFilters');
+        filters.textContent='';
+        ['全部','央视','卫视','其他'].forEach(g=>filters.appendChild(chipBtn(g,()=>{liveGroup=g;renderLive();setFocus([...filters.children].find(x=>x.textContent===g),false);},g===liveGroup?'on':'')));
+        filters.appendChild(chipBtn('刷新',()=>renderLive(true),null,'check'));
+        filters.appendChild(chipBtn('手机配置',openPhoneConfiguration,null,'upload'));
+        if(liveCache&&!force){renderLiveChannels();return;}
+        const generation=++liveGeneration;
+        const sources=store.get('liveSources',[]).filter(s=>s.enabled!==false);
+        document.getElementById('liveStatus').textContent='正在读取直播列表…';
+        document.getElementById('liveChannels').textContent='';
+        const lists=await Promise.all(sources.slice(0,10).map(async s=>parseLiveList(await fetchProxyText(s.url,10000))));
+        if(generation!==liveGeneration)return;
+        const grouped=new Map();
+        lists.flat().forEach(c=>{
+            const name=c.name.trim();if(!name||name.length>100||/广告专用|扫码观看|最新网址/.test(name))return;
+            const key=name.toUpperCase().replace(/\s+/g,'');
+            if(!grouped.has(key))grouped.set(key,{name,category:liveCategory(c),urls:[]});
+            const group=grouped.get(key);if(!group.urls.includes(c.url))group.urls.push(c.url);
+        });
+        liveCache=[...grouped.values()].sort((a,b)=>({央视:0,卫视:1,其他:2}[a.category]-{央视:0,卫视:1,其他:2}[b.category])||a.name.localeCompare(b.name,'zh',{numeric:true}));
+        if(state.view==='live')renderLiveChannels();
+    }
+    async function showMovieInfo(item) {
+        const previous=current;
+        const heading=esc(item.title||'影片信息');
+        const html='<div class="movie-sheet-content"><h2>'+heading+'</h2><p class="movie-score">'+(item.rate?'豆瓣评分 '+esc(String(item.rate)):'评分暂无')+'</p><div id="movieExtra">正在查询影片资料…</div></div>';
+        const result=optGate.open(html,[{text:'关闭',value:false},{text:'播放',value:true}]);
+        getPromptOverlay().classList.add('movie-sheet');
+        (async()=>{
+            try{
+                const source=getSources()[0];
+                if(!source)throw Error('暂无点播源');
+                const list=applyYellowFilter(await searchByAPIAndKeyWord(source,item.title));
+                const film=list.find(x=>String(x.vod_name).trim()===String(item.title).trim());
+                if(!film)throw Error('暂无更多资料');
+                const custom=source.startsWith('custom_')?getCustomApiInfo(source.slice(7)):null;
+                const params=new URLSearchParams({id:film.vod_id,source:custom?'custom':source});
+                if(custom)params.set('customApi',custom.url);
+                const res=await fetch('/api/detail?'+params.toString());const d=await res.json();const info=d.videoInfo||{};
+                const target=document.getElementById('movieExtra');
+                if(target)target.innerHTML='<p>'+[info.year,info.area,info.type].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'</p><p>导演：'+esc(String(info.director||film.vod_director||'暂无'))+'</p><p>演员：'+esc(String(info.actor||info.actors||film.vod_actor||'暂无'))+'</p><p>'+esc(String(info.desc||film.vod_content||'暂无剧情简介').replace(/<[^>]*>/g,''))+'</p>';
+            }catch(e){const t=document.getElementById('movieExtra');if(t)t.textContent='暂无更多资料，可尝试其他点播源。';}
+        })();
+        const play=await result;
+        getPromptOverlay().classList.remove('movie-sheet');
+        if(play)openDetailByTitle(item.title,item.cover);else if(previous&&previous.isConnected)setFocus(previous,false);
+    }
+
     function bindNav() {
         document.querySelectorAll('#navMenu .focusable').forEach(btn => {
             btn.onclick = () => goView(btn.dataset.nav);

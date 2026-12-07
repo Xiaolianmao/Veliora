@@ -225,7 +225,8 @@ class MainActivity : Activity() {
             val js = """(function(){
                 try{return JSON.stringify({
                     sources:JSON.parse(localStorage.getItem('customAPIs')||'[]'),
-                    selected:JSON.parse(localStorage.getItem('selectedAPIs')||'[]')
+                    selected:JSON.parse(localStorage.getItem('selectedAPIs')||'[]'),
+                    liveSources:JSON.parse(localStorage.getItem('liveSources')||'[]')
                 });}catch(e){return JSON.stringify({sources:[],selected:[]});}
             })()"""
             webView.evaluateJavascript(js) { result ->
@@ -248,6 +249,9 @@ class MainActivity : Activity() {
                 if(!Array.isArray(old))old=[];
                 var other=old.filter(function(x){return typeof x==='string'&&!x.startsWith('custom_');});
                 var enabled=[];
+                var live=fresh.filter(function(x){return x.kind==='live';});
+                fresh=fresh.filter(function(x){return x.kind!=='live';});
+                localStorage.setItem('liveSources',JSON.stringify(live));
                 var apis=fresh.map(function(x,i){
                     if(x.enabled!==false)enabled.push('custom_'+i);
                     return {name:x.name,url:x.url,isAdult:!!x.isAdult};
@@ -353,7 +357,7 @@ class MainActivity : Activity() {
                     putExtra(PlayerActivity.EXTRA_INDEX, index)
                     putExtra(PlayerActivity.EXTRA_TITLE, title)
                     putExtra(PlayerActivity.EXTRA_POSITION_SEC, positionSec)
-                    putExtra(PlayerActivity.EXTRA_AD_FILTER, adFilter)
+                    putExtra(PlayerActivity.EXTRA_AD_FILTER, adFilter && uri.getQueryParameter("live") != "1")
                 },
                 REQ_PLAYER
             )

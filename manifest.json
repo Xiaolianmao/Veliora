@@ -1,6 +1,6 @@
 {
-    "name": "Veliora",
-    "short_name": "Veliora",
+    "name": "光屿",
+    "short_name": "光屿",
     "description": "免费影视聚合 Android TV 应用（基于 LibreTV）",
     "start_url": ".",
     "display": "standalone",
