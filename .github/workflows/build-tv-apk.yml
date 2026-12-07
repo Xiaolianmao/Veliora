@@ -14,6 +14,7 @@ on:
       - 'index.html'
       - 'player.html'
       - 'mobile-config.html'
+      - 'tests/**'
 
 permissions:
   contents: read
@@ -25,6 +26,9 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Automated frontend checks
+        run: node tests/smoke.cjs
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -88,6 +92,9 @@ jobs:
           cd output
           sha256sum Guangyu-TV-1.1.0.apk > SHA256.txt
           ls -lh
+          unzip -t Guangyu-TV-1.1.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Guangyu-TV-1.1.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Guangyu-TV-1.1.0.apk | head -15
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4

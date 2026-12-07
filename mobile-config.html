@@ -118,13 +118,14 @@ add.addEventListener("click",function(){
 });
 document.getElementById("vodTab").onclick=function(){kind="vod";render();};
 document.getElementById("liveTab").onclick=function(){kind="live";render();};
-document.getElementById("batchAdd").onclick=function(){if(!loaded)return;var n=0;document.getElementById("batch").value.split(/\r?\n/).forEach(function(line){line=line.trim();var match=line.match(/https?:\/\/\S+/i);if(!match||visible().length>=limit())return;var url=match[0].replace(/\/$/,"");if(sources.some(s=>s.kind===kind&&s.url===url))return;var name=line.slice(0,match.index).replace(/[,，\s]+$/,"").trim()||new URL(url).hostname;sources.push({name:name.slice(0,45),url:url,enabled:true,isAdult:false,kind:kind});n++;});render();notify("新增 "+n+" 条片源");};
+document.getElementById("batchAdd").onclick=function(){if(!loaded)return;var n=0;document.getElementById("batch").value.split(/\r?\n/).forEach(function(line){line=line.trim();var match=line.match(/https?:\/\/\S+/i);if(!match||visible().length>=limit())return;var url=match[0].replace(/\/$/,"");if(sources.some(s=>s.kind===kind&&s.url===url))return;var parsed;try{parsed=new URL(url);}catch(e){return;}if(!parsed.hostname)return;var name=line.slice(0,match.index).replace(/[,，\s]+$/,"").trim()||parsed.hostname;sources.push({name:name.slice(0,45),url:url,enabled:true,isAdult:false,kind:kind});n++;});render();notify("新增 "+n+" 条片源");};
 save.addEventListener("click",function(){if(!loaded)return;
  for(var i=0;i<sources.length;i++){
   var source=sources[i];
   if(!source.name.trim()){notify("请填写第"+(i+1)+"个片源名称",true);return;}
   if(!/^https?:\/\/[^\s/]+/i.test(source.url.trim())){notify("第"+(i+1)+"个接口网址无效",true);return;}
  }
+ var seen=new Set();sources=sources.filter(function(s){s.url=s.url.trim().replace(/\/+$/,"");s.name=s.name.trim();var k=s.kind+"|"+s.url;if(seen.has(k))return false;seen.add(k);return true;});render();
  save.disabled=true;save.textContent="正在同步…";
  api("POST",{sources:sources}).then(function(){
   status("电视已连接 · 更改已保存",true);notify("保存成功，电视片源已更新");

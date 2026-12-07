@@ -58,6 +58,7 @@ class PlayerActivity : Activity() {
         const val EXTRA_INDEX = "index"           // 起播集数下标
         const val EXTRA_TITLE = "title"
         const val EXTRA_POSITION_SEC = "position" // 页面传来的续播秒数（可为 0）
+        const val EXTRA_LIVE = "isLive"
         const val EXTRA_AD_FILTER = "adFilter"
         const val RESULT_FALLBACK = 9             // 原生播放失败 → MainActivity 回退 WebView 播放器
         // 正常退出时带回给 MainActivity 的观看位置（RESULT_OK），页面据此更新观看历史
@@ -138,6 +139,7 @@ class PlayerActivity : Activity() {
     private var player: ExoPlayer? = null
     private var episodes: List<String> = emptyList()
     private var videoTitle = ""
+    private var isLive = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val hideOverlay = Runnable { overlay.visibility = View.GONE }
@@ -185,7 +187,7 @@ class PlayerActivity : Activity() {
                 stallSinceMs = now
                 stallPositionMs = pos
                 stallRxAtStart = rx
-            } else if (stalledFor >= STALL_TIMEOUT_MS && !gotBytes && stallSkips < MAX_STALL_SKIPS) {
+            } else if (!isLive && stalledFor >= STALL_TIMEOUT_MS && !gotBytes && stallSkips < MAX_STALL_SKIPS) {
                 val dur = exo.duration
                 val target = pos + STALL_SKIP_MS
                 if (dur <= 0 || target < dur - 1_000) {
@@ -262,6 +264,7 @@ class PlayerActivity : Activity() {
 
         episodes = intent.getStringArrayListExtra(EXTRA_EPISODES) ?: arrayListOf()
         videoTitle = intent.getStringExtra(EXTRA_TITLE) ?: ""
+        isLive = intent.getBooleanExtra(EXTRA_LIVE, false)
         if (episodes.isEmpty()) {
             finish()
             return
@@ -477,6 +480,7 @@ class PlayerActivity : Activity() {
         // 本机 SharedPreferences 里的断点一定比页面历史里的新（每次 onPause 都存），优先用它；
         // 页面传来的 position 只在本机没记录时兜底（比如历史是网页播放器写的）
         val startPosMs = when {
+            isLive -> C.TIME_UNSET
             fromBackground -> resumePositionMs
             savedPosMs > 0 -> savedPosMs
             extraPosMs > MIN_RESUME_MS -> extraPosMs
@@ -790,6 +794,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun checkSkipSegments() {
+        if (isLive) return
         val exo = player ?: return
         val dur = exo.duration
         if (dur <= 0) return          // 时长还没解析出来（或直播）时不判，没有参照系
@@ -905,6 +910,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun saveProgress() {
+        if (isLive) return
         val exo = player ?: return
         val idx = exo.currentMediaItemIndex
         if (idx !in episodes.indices) return
@@ -953,7 +959,7 @@ class PlayerActivity : Activity() {
 
         // 快进/快退键要同时吃 DOWN 与 UP（短按累加、长按扫描、松手落点），
         // 所以放在下面 ACTION_DOWN 早退之前。方向键仅在控制条隐藏时接管，媒体键始终接管。
-        val seekDir = when (event.keyCode) {
+        val seekDir = if (isLive) 0 else when (event.keyCode) {
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> 1
             KeyEvent.KEYCODE_MEDIA_REWIND -> -1
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (playerView.isControllerFullyVisible) 0 else 1

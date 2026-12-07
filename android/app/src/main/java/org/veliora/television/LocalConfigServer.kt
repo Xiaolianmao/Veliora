@@ -156,6 +156,9 @@ internal class LocalConfigServer(
                             return
                         }
                         val cleaned = JSONArray()
+                        val seen = HashSet<String>()
+                        var vodCount = 0
+                        var liveCount = 0
                         for (i in 0 until sources.length()) {
                             val item = sources.optJSONObject(i) ?: run {
                                 respond(socket, 400, "{\"error\":\"片源格式无效\"}", "application/json; charset=utf-8")
@@ -168,6 +171,13 @@ internal class LocalConfigServer(
                                 url.length > 1500 || uri?.scheme !in listOf("http", "https") ||
                                 uri?.host.isNullOrBlank()) {
                                 respond(socket, 400, "{\"error\":\"请检查名称与接口地址\"}", "application/json; charset=utf-8")
+                                return
+                            }
+                            val kind = if (item.optString("kind") == "live") "live" else "vod"
+                            if (!seen.add("$kind|$url")) continue
+                            if (kind == "live") liveCount++ else vodCount++
+                            if (vodCount > 50 || liveCount > 10) {
+                                respond(socket, 400, "{\"error\":\"点播最多50个，直播最多10个\"}", "application/json; charset=utf-8")
                                 return
                             }
                             cleaned.put(JSONObject()

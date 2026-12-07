@@ -17,7 +17,7 @@ const SITE_CONFIG = {
     url: 'https://github.com/Z-wwwwww/Veliora',
     description: '免费影视聚合 Android TV 应用（基于 LibreTV）',
     logo: 'image/logo.png',
-    version: '1.0.3'
+    version: '1.1.0'
 };
 
 // API站点配置
@@ -57,7 +57,7 @@ const API_CONFIG = {
         pagePath: '?ac=videolist&wd={query}&pg={page}',
         // 最大获取页数。每页 20 条，5 页=100 条/源已远超一次搜索需要；
         // 取 50 时一次宽泛搜索会对单个源发几十个分页请求，电视端（多源 × 多联想关键词）直接卡死
-        maxPages: 5,
+        maxPages: 2,
         // 这些头发给的是本站 /proxy/，不是采集源；UA 伪装由代理侧负责，
         // 而且 fetch 的 User-Agent 是 forbidden header，写了也会被浏览器丢弃
         headers: {

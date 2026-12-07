@@ -358,6 +358,7 @@ class MainActivity : Activity() {
                     putExtra(PlayerActivity.EXTRA_TITLE, title)
                     putExtra(PlayerActivity.EXTRA_POSITION_SEC, positionSec)
                     putExtra(PlayerActivity.EXTRA_AD_FILTER, adFilter && uri.getQueryParameter("live") != "1")
+                    putExtra(PlayerActivity.EXTRA_LIVE, uri.getQueryParameter("live") == "1")
                 },
                 REQ_PLAYER
             )
@@ -365,6 +366,11 @@ class MainActivity : Activity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_PLAYER && pendingPlayerUrl?.let { Uri.parse(it).getQueryParameter("live") == "1" } == true) {
+            if (resultCode == PlayerActivity.RESULT_FALLBACK) android.widget.Toast.makeText(this,"直播线路不可用，请切换线路",android.widget.Toast.LENGTH_LONG).show()
+            pendingPlayerUrl = null
+            return
+        }
         if (requestCode == REQ_PLAYER && resultCode == PlayerActivity.RESULT_FALLBACK) {
             // 原生管线播不了的流，回退 WebView hls.js 播放器兜底
             pendingPlayerUrl?.let { webView.loadUrl(it) }
