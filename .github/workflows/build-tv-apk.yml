@@ -87,14 +87,14 @@ jobs:
         shell: bash
         run: |
           mkdir -p output
-          cp android/app/build/outputs/apk/release/app-release.apk output/Guangyu-TV-1.1.0.apk
-          test -s output/Guangyu-TV-1.1.0.apk
+          cp android/app/build/outputs/apk/release/app-release.apk output/Guangyu-TV-1.1.1.apk
+          test -s output/Guangyu-TV-1.1.1.apk
           cd output
-          sha256sum Guangyu-TV-1.1.0.apk > SHA256.txt
+          sha256sum Guangyu-TV-1.1.1.apk > SHA256.txt
           ls -lh
-          unzip -t Guangyu-TV-1.1.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Guangyu-TV-1.1.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Guangyu-TV-1.1.0.apk | head -15
+          unzip -t Guangyu-TV-1.1.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Guangyu-TV-1.1.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Guangyu-TV-1.1.1.apk | head -15
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4

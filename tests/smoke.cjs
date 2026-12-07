@@ -10,3 +10,5 @@ assert.equal(list.length,2);assert.equal(list[0].name,'CCTV-1');assert.equal(vm.
 assert.equal(vm.runInContext('applyYellowFilter([{vod_id:1,vod_name:"范明明直播"},{vod_id:2,vod_name:"电影"}]).length',context),1);
 assert.match(html,/data-nav="live"/);assert.match(html,/>光屿</);assert.match(tv,/heroInfo'\)\.onclick = \(\) => showMovieInfo/);assert.doesNotMatch(tv,/chipBtn\('添加自定义源'/);assert.match(mobile,/id="batchAdd"/);assert.match(mobile,/id="liveTab"/);assert.match(tv,/if \(horizontal && \(overlap <= 0/);
 console.log('PASS: JS syntax, inline scripts, M3U parsing, CCTV and satellite grouping, promotional item filter, branding, live route, mobile batch input, information button, directional constraints.');
+assert.match(html, /class="tv-logo"><img src="image\/logo\.png"[^>]*><span>光屿<\/span>/);
+const css=fs.readFileSync('css/tv.css','utf8');assert.match(css,/\.tv-logo img\s*\{\s*display:\s*block/);assert.ok(fs.statSync('image/logo.png').size>0);console.log('PASS: original logo image is visible next to Chinese brand name');
