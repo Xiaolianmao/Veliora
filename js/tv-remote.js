@@ -2577,11 +2577,12 @@
         return '其他';
     }
 
-    function logoName(s) { return String(s||'').normalize('NFKC').toLowerCase().replace(/(?:超高清|高清|标清|\b(?:uhd|fhd|hd|sd|4k|8k)\b)/gi,'').replace(/[\s\p{P}]/gu,''); }
+    function logoName(s) { return String(s||'').normalize('NFKC').toLowerCase().replace(/(?:超高清|高清|标清|\b(?:uhd|fhd|hd|sd|4k|8k)\b)/gi,'').replace(/[\s\-_.·:：()（）\[\]【】]/g,''); }
     async function enrichLiveLogos(channels, generation) {
         const key='liveLogoMatchesV1';
         let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
         const now=Date.now();
+        const originalCategories=channels.map(c=>c.category);
         const cacheKey=c=>c.id||c.name+'|'+c.group;
         const apply=(c,v)=>{if(!v)return;c.databaseLogo=v.logo||'';if(v.country&&v.country!=='CN'&&c.category!=='央视')c.category='海外';else if(v.country==='CN'&&c.category==='其他'&&v.subdivision)c.category='地方台';};
         channels.forEach(c=>{const v=saved[cacheKey(c)];if(v&&now-v.time<604800000)apply(c,v);});
@@ -2598,6 +2599,13 @@
             }catch(e){}
         }
         if(generation!==liveGeneration||state.view!=='live')return;
+        if(channels.some((c,i)=>c.category!==originalCategories[i])){
+            const focused=current&&current.closest&&current.closest('.live-channel');
+            const index=focused&&focused.dataset.liveIndex;
+            renderLiveChannels();
+            if(focused){const next=[...document.querySelectorAll('#liveChannels .live-channel')].find(b=>b.dataset.liveIndex===index);setFocus(next||document.querySelector('#liveChannels .focusable')||document.querySelector('#liveFilters .on')||document.querySelector('#liveFilters .focusable'),false);}
+            return;
+        }
         // Update existing cards in place so remote focus is not destroyed.
         document.querySelectorAll('#liveChannels .live-channel').forEach(b=>{const c=channels[Number(b.dataset.liveIndex)];if(c){const cover=b.querySelector('.live-cover');if(cover&&!cover.querySelector('img'))attachLiveLogo(cover,c,cover.querySelector('.live-fallback'));}});
     }
@@ -2656,7 +2664,7 @@
         const grouped=new Map();
         lists.flat().forEach(c=>{
             const name=c.name.trim();if(!name||name.length>100||/广告专用|扫码观看|最新网址/.test(name))return;
-            const key=name.toUpperCase().replace(/\s+/g,'');
+            const key=c.id?c.id.toLowerCase():name.toUpperCase().replace(/\s+/g,'')+'|'+(c.group||'');
             if(!grouped.has(key))grouped.set(key,{name,category:liveCategory(c),logo:c.logo||'',id:c.id||'',group:c.group||'',urls:[]});
             const group=grouped.get(key);if(!group.logo&&c.logo)group.logo=c.logo;if(!group.urls.includes(c.url))group.urls.push(c.url);
         });

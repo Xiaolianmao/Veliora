@@ -16,3 +16,7 @@ const css=fs.readFileSync('css/tv.css','utf8');assert.match(css,/\.tv-logo img\s
 assert.equal(vm.runInContext('liveCategory({name:"BBC News",group:""})',context),'海外');assert.equal(vm.runInContext('liveCategory({name:"凤凰中文",group:"港澳台"})',context),'海外');assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('#EXTM3U\n#EXTINF:-1 tvg-logo="https://example.com/logo.png",BBC News\nhttps://example.com/live.m3u8')+')[0].logo',context),'https://example.com/logo.png');assert.match(html,/id="liveSourceChips"/);assert.match(html,/id="lanSourceChips"/);assert.match(tv,/显示更多频道/);console.log('PASS: overseas grouping, channel logo, separate source settings, progressive channel display');
 
 assert.equal(vm.runInContext('liveCategory({name:"厦门综合",group:""})',context),'地方台');assert.equal(vm.runInContext('liveCategory({name:"TVB翡翠台",group:""})',context),'海外');assert.match(mobile,/drafts\[kind\]=batch.value/);assert.doesNotMatch(tv,/chipBtn\('添加直播源'/);assert.doesNotMatch(tv,/chipBtn\('添加点播源'/);assert.doesNotMatch(tv,/filters.appendChild\(chipBtn\('局域网配置'/);
+
+assert.equal(vm.runInContext('logoName("ＢＢＣ News HD")',context),'bbcnews');
+assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('海外,#genre#\nBBC News,https://example.com/bbc.m3u8')+')[0].group',context),'海外');
+assert.match(tv,/originalCategories/);console.log('PASS: TXT group parsing, normalized logo names, metadata category refresh');
