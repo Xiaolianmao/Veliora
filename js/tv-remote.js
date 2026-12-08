@@ -2548,7 +2548,7 @@
     let liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=100;
     function parseLiveList(text) {
         const channels = [];
-        let pending = null;
+        let pending = null, txtGroup = '';
         for (const raw of String(text || '').replace(/^\uFEFF/,'').split(/\r?\n/)) {
             const line = raw.trim();
             if (!line) continue;
@@ -2559,8 +2559,9 @@
                 if (pending.name) channels.push({...pending,url:line});
                 pending = null;
             } else if (!line.startsWith('#')) {
+                if (/,\s*#genre#$/i.test(line)) { txtGroup=line.split(',')[0].trim(); continue; }
                 const at = line.indexOf(',');
-                if (at > 0 && /^https?:\/\//i.test(line.slice(at+1).trim())) channels.push({name:line.slice(0,at).trim(),group:'',url:line.slice(at+1).trim()});
+                if (at > 0 && /^https?:\/\//i.test(line.slice(at+1).trim())) channels.push({name:line.slice(0,at).trim(),group:txtGroup,url:line.slice(at+1).trim()});
             }
         }
         return channels;
@@ -2575,6 +2576,39 @@
         if(/央视|中央电视/.test(group))return '央视';
         return '其他';
     }
+
+    function logoName(s) { return String(s||'').normalize('NFKC').toLowerCase().replace(/(?:超高清|高清|标清|\b(?:uhd|fhd|hd|sd|4k|8k)\b)/gi,'').replace(/[\s\p{P}]/gu,''); }
+    async function enrichLiveLogos(channels, generation) {
+        const key='liveLogoMatchesV1';
+        let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
+        const now=Date.now();
+        const cacheKey=c=>c.id||c.name+'|'+c.group;
+        const apply=(c,v)=>{if(!v)return;c.databaseLogo=v.logo||'';if(v.country&&v.country!=='CN'&&c.category!=='央视')c.category='海外';else if(v.country==='CN'&&c.category==='其他'&&v.subdivision)c.category='地方台';};
+        channels.forEach(c=>{const v=saved[cacheKey(c)];if(v&&now-v.time<604800000)apply(c,v);});
+        const missing=channels.filter(c=>!saved[cacheKey(c)]||now-saved[cacheKey(c)].time>=604800000);
+        if(missing.length){
+            try{
+                const [rawChannels,rawLogos]=await Promise.all(['channels','logos'].map(n=>fetchProxyText('https://iptv-org.github.io/api/'+n+'.json',20000)));
+                const records=JSON.parse(rawChannels), logos=JSON.parse(rawLogos);
+                const ids=new Map(), names=new Map(), images=new Map();
+                for(const l of logos){if(l.channel&&/^https?:\/\//i.test(l.url||'')&&!images.has(l.channel))images.set(l.channel,l.url);}
+                for(const c of records){ids.set(String(c.id).toLowerCase(),c);for(const n of [c.name,...(c.alt_names||[])]){const k=logoName(n);if(!k)continue;const list=names.get(k)||[];if(!list.includes(c))list.push(c);names.set(k,list);}}
+                for(const c of missing){let match=ids.get(String(c.id||'').toLowerCase());if(!match){let candidates=names.get(logoName(c.name))||[];if(candidates.length>1&&['央视','卫视','地方台'].includes(c.category))candidates=candidates.filter(x=>x.country==='CN');if(candidates.length===1)match=candidates[0];}if(match){const v={logo:images.get(match.id)||'',country:match.country,subdivision:match.subdivision,time:now};saved[cacheKey(c)]=v;apply(c,v);}}
+                try{localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.entries(saved).sort((a,b)=>b[1].time-a[1].time).slice(0,2000))));}catch(e){}
+            }catch(e){}
+        }
+        if(generation!==liveGeneration||state.view!=='live')return;
+        // Update existing cards in place so remote focus is not destroyed.
+        document.querySelectorAll('#liveChannels .live-channel').forEach(b=>{const c=channels[Number(b.dataset.liveIndex)];if(c){const cover=b.querySelector('.live-cover');if(cover&&!cover.querySelector('img'))attachLiveLogo(cover,c,cover.querySelector('.live-fallback'));}});
+    }
+    function attachLiveLogo(cover,c,fallback){
+        const urls=[...new Set([c.logo,c.databaseLogo].filter(x=>/^https?:\/\//i.test(x||'')))];
+        if(!urls.length)return;
+        const img=document.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';
+        img.onload=()=>{if(fallback)fallback.hidden=true;};
+        img.onerror=()=>{if(urls.length)img.src=urls.shift();else img.remove();};
+        img.src=urls.shift();cover.appendChild(img);
+    }
     function renderLiveChannels() {
         const box = document.getElementById('liveChannels');
         box.textContent = '';
@@ -2582,10 +2616,10 @@
         const fragment = document.createDocumentFragment();
         channels.slice(0,liveLimit).forEach(c=>{
             const b = document.createElement('button');
-            b.className = 'live-channel focusable';
+            b.className = 'live-channel focusable';b.dataset.liveIndex=String(liveCache.indexOf(c));
             const cover=document.createElement('div');cover.className='live-cover';
             const fallback=document.createElement('div');fallback.className='live-fallback';fallback.textContent=c.name;cover.appendChild(fallback);
-            if(/^https?:\/\//i.test(c.logo||'')){const img=document.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';img.onload=()=>{fallback.hidden=true;};img.onerror=()=>img.remove();img.src=c.logo;cover.appendChild(img);}
+            attachLiveLogo(cover,c,fallback);
             const title=document.createElement('strong');title.textContent=c.name;
             const sub=document.createElement('span');sub.textContent=c.category+' · '+c.urls.length+' 条线路';
             b.append(cover,title,sub);
@@ -2623,11 +2657,12 @@
         lists.flat().forEach(c=>{
             const name=c.name.trim();if(!name||name.length>100||/广告专用|扫码观看|最新网址/.test(name))return;
             const key=name.toUpperCase().replace(/\s+/g,'');
-            if(!grouped.has(key))grouped.set(key,{name,category:liveCategory(c),logo:c.logo||'',urls:[]});
+            if(!grouped.has(key))grouped.set(key,{name,category:liveCategory(c),logo:c.logo||'',id:c.id||'',group:c.group||'',urls:[]});
             const group=grouped.get(key);if(!group.logo&&c.logo)group.logo=c.logo;if(!group.urls.includes(c.url))group.urls.push(c.url);
         });
         liveCache=[...grouped.values()].sort((a,b)=>({央视:0,卫视:1,地方台:2,海外:3,其他:4}[a.category]-{央视:0,卫视:1,地方台:2,海外:3,其他:4}[b.category])||a.name.localeCompare(b.name,'zh',{numeric:true}));
         if(state.view==='live')renderLiveChannels();
+        enrichLiveLogos(liveCache,generation);
     }
     async function showMovieInfo(item) {
         const previous=current;
