@@ -184,7 +184,7 @@
     // 时能拖到 400ms 以上），按下到画面动起来之间的空白就是这么来的。固定 180ms + 快出缓动，
     // 起步第一帧就有明显位移，节奏也不随距离变。
     let scrollRaf = 0;
-    function smoothScrollTo(box, top, duration = 180) {
+    function smoothScrollTo(box, top, duration = 200) {
         cancelAnimationFrame(scrollRaf);
         const from = box.scrollTop;
         const max = box.scrollHeight - box.clientHeight;
