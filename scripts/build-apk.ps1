@@ -60,7 +60,7 @@ Ok "Gradle: $gradle"
 Info '同步网页资源...'
 if (Test-Path $AssetsDir) { Remove-Item -Recurse -Force $AssetsDir }
 New-Item -ItemType Directory -Force $AssetsDir | Out-Null
-Copy-Item (Join-Path $Root 'index.html'), (Join-Path $Root 'player.html') $AssetsDir
+Copy-Item (Join-Path $Root 'index.html'), (Join-Path $Root 'player.html'), (Join-Path $Root 'mobile-config.html') $AssetsDir
 foreach ($d in 'css', 'js', 'libs', 'image') {
     Copy-Item -Recurse (Join-Path $Root $d) (Join-Path $AssetsDir $d)
 }

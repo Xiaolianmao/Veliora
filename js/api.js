@@ -1,3 +1,8 @@
+function sourceQuery(base, query) {
+    const url = new URL(base);
+    for (const [key,value] of new URLSearchParams(query.replace(/^\?/,''))) url.searchParams.set(key,value);
+    return url.href;
+}
 async function fetchSourceResponse(url, headers, signal) {
     if (!window.AndroidTV && /^https:\/\//i.test(url)) {
         try {
@@ -34,8 +39,8 @@ async function handleApiRequest(url) {
             }
             
             const apiUrl = customApi
-                ? `${customApi}${API_CONFIG.search.path}${encodeURIComponent(searchQuery)}`
-                : `${API_SITES[source].api}${API_CONFIG.search.path}${encodeURIComponent(searchQuery)}`;
+                ? `${sourceQuery(customApi,API_CONFIG.search.path+encodeURIComponent(searchQuery))}`
+                : `${sourceQuery(API_SITES[source].api,API_CONFIG.search.path+encodeURIComponent(searchQuery))}`;
             
             // 添加超时处理
             const controller = new AbortController();
@@ -356,7 +361,7 @@ async function handleAggregatedSearch(searchQuery) {
     // 创建所有API源的搜索请求
     const searchPromises = availableSources.map(async (source) => {
         try {
-            const apiUrl = `${API_SITES[source].api}${API_CONFIG.search.path}${encodeURIComponent(searchQuery)}`;
+            const apiUrl = `${sourceQuery(API_SITES[source].api,API_CONFIG.search.path+encodeURIComponent(searchQuery))}`;
             
             // 使用Promise.race添加超时处理
             
@@ -462,7 +467,7 @@ async function handleMultipleCustomSearch(searchQuery, customApiUrls) {
     // 为每个API创建搜索请求
     const searchOne = async (apiUrl, index) => {
         try {
-            const fullUrl = `${apiUrl}${API_CONFIG.search.path}${encodeURIComponent(searchQuery)}`;
+            const fullUrl = `${sourceQuery(apiUrl,API_CONFIG.search.path+encodeURIComponent(searchQuery))}`;
             
             // 使用Promise.race添加超时处理
             

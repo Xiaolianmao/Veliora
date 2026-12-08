@@ -13,13 +13,13 @@ async function searchByAPIAndKeyWord(apiId, query, strict = false) {
             if (!customApi) return [];
             
             apiBaseUrl = customApi.url;
-            apiUrl = apiBaseUrl + API_CONFIG.search.path + encodeURIComponent(query);
+            apiUrl = sourceQuery(apiBaseUrl, API_CONFIG.search.path + encodeURIComponent(query));
             apiName = customApi.name;
         } else {
             // 内置API
             if (!API_SITES[apiId]) return [];
             apiBaseUrl = API_SITES[apiId].api;
-            apiUrl = apiBaseUrl + API_CONFIG.search.path + encodeURIComponent(query);
+            apiUrl = sourceQuery(apiBaseUrl, API_CONFIG.search.path + encodeURIComponent(query));
             apiName = API_SITES[apiId].name;
         }
         
@@ -60,18 +60,19 @@ async function searchByAPIAndKeyWord(apiId, query, strict = false) {
             
             for (let page = 2; page <= pagesToFetch + 1; page++) {
                 // 构建分页URL
-                const pageUrl = apiBaseUrl + API_CONFIG.search.pagePath
+                const pageUrl = sourceQuery(apiBaseUrl, API_CONFIG.search.pagePath
                     .replace('{query}', encodeURIComponent(query))
-                    .replace('{page}', page);
+                    .replace('{page}', page));
                 
                 // 创建获取额外页的Promise
                 const pagePromise = (async () => {
+                    let pageTimeoutId;
                     try {
                         const pageController = new AbortController();
-                        const pageTimeoutId = setTimeout(() => pageController.abort(), SEARCH_TIMEOUT);
+                        pageTimeoutId = setTimeout(() => pageController.abort(), SEARCH_TIMEOUT);
                         
                         // 添加鉴权参数到代理URL
-                        const pageResponse = await fetchSourceResponse(pageUrl, API_CONFIG.search.headers, pageController.signal).finally(()=>clearTimeout(pageTimeoutId));
+                        const pageResponse = await fetchSourceResponse(pageUrl, API_CONFIG.search.headers, pageController.signal);
                         
                         if (!pageResponse.ok) return [];
                         
@@ -89,7 +90,7 @@ async function searchByAPIAndKeyWord(apiId, query, strict = false) {
                     } catch (error) {
                         console.warn(`API ${apiId} 第${page}页搜索失败:`, error);
                         return [];
-                    }
+                    } finally { clearTimeout(pageTimeoutId); }
                 })();
                 
                 additionalPagePromises.push(pagePromise);
