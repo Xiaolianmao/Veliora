@@ -28,6 +28,24 @@ export async function onRequest(context) {
     const { request, env, next, waitUntil } = context; // next 和 waitUntil 可能需要
     const url = new URL(request.url);
 
+    // Public metadata proxy only; arbitrary destinations still require authentication.
+    if (!env.PASSWORD) {
+        let target;
+        try { target = new URL(decodeURIComponent(url.pathname.replace(/^\/proxy\//, ''))); } catch { return new Response('Invalid URL',{status:400}); }
+        const host=target.hostname;
+        const allowed=u=>u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname==='movie.douban.com'||u.hostname==='api.douban.com'||u.hostname==='m.douban.com'||/^(?:img\d*|pic\d*)\.doubanio\.com$/.test(u.hostname));
+        if (!allowed(target)||!['GET','HEAD'].includes(request.method)) return new Response('Destination not allowed',{status:403});
+        try {
+            for(let n=0;n<4;n++){
+                const upstream=await fetch(target.href,{method:request.method,redirect:'manual',headers:{'Referer':'https://movie.douban.com/','User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(8000)});
+                if([301,302,303,307,308].includes(upstream.status)){target=new URL(upstream.headers.get('Location'),target);if(!allowed(target))return new Response('Redirect blocked',{status:403});continue;}
+                const type=upstream.headers.get('Content-Type')||'';
+                if(!/^(image\/(jpeg|png|webp|gif|avif)|application\/json|text\/plain)/i.test(type))return new Response('Unsupported upstream response',{status:502});
+                return new Response(upstream.body,{status:upstream.status,headers:{'Content-Type':type,'Cache-Control':upstream.ok?'public, max-age=300':'no-store','X-Content-Type-Options':'nosniff'}});
+            }
+        } catch {return new Response('Upstream unavailable',{status:502});}
+        return new Response('Too many redirects',{status:502});
+    }
     // 验证鉴权（主函数调用）
     const isValidAuth = await validateAuth(request, env);
     if (!isValidAuth) {
