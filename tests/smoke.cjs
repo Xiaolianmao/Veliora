@@ -4,7 +4,7 @@ const tv=fs.readFileSync('js/tv-remote.js','utf8'), html=fs.readFileSync('index.
 for(const h of ['index.html','mobile-config.html','player.html']){const src=fs.readFileSync(h,'utf8');for(const m of src.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){if(m[1].trim())new vm.Script(m[1]);}}
 const extract=(a,b)=>tv.slice(tv.indexOf(a),tv.indexOf(b,tv.indexOf(a)));
 const context=vm.createContext({localStorage:{getItem:()=> 'false'}});
-vm.runInContext(extract('function parseLiveList(text)','function renderLiveChannels()')+'\n'+extract('function applyYellowFilter(list)','// 复用主项目 searchByAPIAndKeyWord'),context);
+vm.runInContext(extract('function parseLiveList(text, baseUrl)','function renderLiveChannels()')+'\n'+extract('function applyYellowFilter(list)','// 复用主项目 searchByAPIAndKeyWord'),context);
 const list=vm.runInContext('parseLiveList('+JSON.stringify('#EXTM3U\n#EXTINF:-1 group-title="央视",CCTV-1\nhttps://example.com/cctv.m3u8\n湖南卫视,https://example.com/hn.m3u8\n#EXTINF:-1,坏地址\nfile:///tmp/a')+')',context);
 assert.equal(list.length,2);assert.equal(list[0].name,'CCTV-1');assert.equal(vm.runInContext('liveCategory({name:"CCTV-1",group:""})',context),'央视');assert.equal(vm.runInContext('liveCategory({name:"湖南卫视",group:""})',context),'卫视');
 assert.equal(vm.runInContext('applyYellowFilter([{vod_id:1,vod_name:"范明明直播"},{vod_id:2,vod_name:"电影"}]).length',context),1);
@@ -85,3 +85,7 @@ assert.equal(vm.runInContext('extractSourceEpisodes("第一集$https://example.c
 assert.equal(vm.runInContext('extractSourceEpisodes(null).length',episodeContext),0);
 
 assert.match(tv,/fetchProxyText\(s.url,15000,true\)/);assert.match(tv,/列表为空或格式不支持/);
+
+assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('#EXTM3U\r#extinf:-1 tvg-name="BBC",BBC, News\rhttps://example.com/a')+')[0].name',context),'BBC, News');
+assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('地方，#genre#\n厦门，https://example.com/a')+')[0].group',context),'地方');
+assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nhttps://example.com/a.ts')+').length',context),0);

@@ -2122,7 +2122,7 @@
         const task=optGate.open('<div>全部自定义源检测</div><div id="sourceHealth" style="max-height:50vh;overflow:auto;font-size:1.1vw;text-align:left;margin-top:2vh">正在检测…</div>',[{text:'关闭',value:true}]);
         boundedMap(entries,4,async(s)=>{
             let status='连接失败或超时';
-            try{const url=new URL(s.url);if(s.kind==='vod'){url.searchParams.set('ac','videolist');url.searchParams.set('pg','1');}const raw=await fetchProxyText(url.toString(),8000);status='已连接，格式错误';if(s.kind==='live'){if(parseLiveList(raw).length)status='列表可用';}else{const data=JSON.parse(raw);if(Array.isArray(data.list))status=data.list.length?'接口可用':'接口可达但无内容';}}catch(e){}
+            try{const url=new URL(s.url);if(s.kind==='vod'){url.searchParams.set('ac','videolist');url.searchParams.set('pg','1');}const raw=await fetchProxyText(url.toString(),15000,true);status='已连接，格式错误';if(s.kind==='live'){if(parseLiveList(raw,s.url).length)status='列表可用';}else{const data=JSON.parse(raw);if(Array.isArray(data.list))status=data.list.length?'接口可用':'接口可达但无内容';}}catch(e){}
             results.push(esc(s.name)+' · '+(s.kind==='live'?'直播':'点播')+'：'+status);
             const el=document.getElementById('sourceHealth');if(el)el.innerHTML=results.join('<br>');
         });
@@ -2490,22 +2490,30 @@
 
     // 直播独立配置；不参与点播聚合搜索。
     let liveUpdatedAt=0, liveActiveSignature='', liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=32;
-    function parseLiveList(text) {
-        const channels = [];
-        let pending = null, txtGroup = '';
-        for (const raw of String(text || '').replace(/^\uFEFF/,'').split(/\r?\n/)) {
-            const line = raw.trim();
-            if (!line) continue;
-            if (line.startsWith('#EXTINF:')) {
-                const at = line.lastIndexOf(',');
-                pending = {name: at >= 0 ? line.slice(at+1).trim() : '', group: (line.match(/group-title="([^"]*)"/i)||[])[1] || '', logo: (line.match(/tvg-logo="([^"]*)"/i)||[])[1] || '', id: (line.match(/tvg-id="([^"]*)"/i)||[])[1] || ''};
-            } else if (/^https?:\/\//i.test(line) && pending) {
-                if (pending.name) channels.push({...pending,url:line});
-                pending = null;
-            } else if (!line.startsWith('#')) {
-                if (/,\s*#genre#$/i.test(line)) { txtGroup=line.split(',')[0].trim(); continue; }
-                const at = line.indexOf(',');
-                if (at > 0 && /^https?:\/\//i.test(line.slice(at+1).trim())) channels.push({name:line.slice(0,at).trim(),group:txtGroup,url:line.slice(at+1).trim()});
+    function parseLiveList(text, baseUrl) {
+        const channels=[];
+        let pending=null,txtGroup='';
+        const resolve=(value)=>{
+            value=String(value||'').trim();
+            if(!value)return '';
+            if(/^https?:\/\/[^\s/]+/i.test(value))return value;
+            if(!baseUrl||/^[a-z][a-z0-9+.-]*:/i.test(value))return '';
+            try{const u=new URL(value,baseUrl);return /^https?:$/.test(u.protocol)?u.href:'';}catch(e){return '';}
+        };
+        const input=String(text||'').replace(/^\uFEFF/,'');
+        if(/^[\s]*</.test(input)||/#EXT-X-(?:TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE):/i.test(input))return channels;
+        for(const raw of input.split(/\r\n|\n|\r/)){
+            const line=raw.trim();if(!line)continue;
+            if(/^#EXTINF:/i.test(line)){
+                const attr=(key)=>{const match=line.match(new RegExp(key+'\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')','i'));return match?(match[1]||match[2]||''):'';};
+                let quoted='',at=-1;
+                for(let i=0;i<line.length;i++){const ch=line[i];if(quoted){if(ch===quoted)quoted='';}else if(ch==='"'||ch==="'")quoted=ch;else if(ch===','){at=i;break;}}
+                pending={name:(at>=0?line.slice(at+1).trim():'')||attr('tvg-name'),group:attr('group-title'),logo:resolve(attr('tvg-logo')),id:attr('tvg-id')};
+            }else if(/^#EXTGRP:/i.test(line)&&pending){pending.group=line.slice(8).trim();}
+            else if(!line.startsWith('#')){
+                if(pending){const url=resolve(line);if(url&&pending.name)channels.push({...pending,url});pending=null;continue;}
+                if(/[,，]\s*#genre#$/i.test(line)){txtGroup=line.split(/[,，]/)[0].trim();continue;}
+                const at=line.search(/[,，]/);if(at>0){const name=line.slice(0,at).trim();const url=resolve(line.slice(at+1));if(name&&url)channels.push({name,group:txtGroup,url});}
             }
         }
         return channels;
@@ -2642,7 +2650,7 @@
             if(generation!==liveGeneration)return;
             const hit=saved[s.url];
             if(!force&&hit&&Array.isArray(hit.items)&&Date.now()-hit.time<900000){completed++;schedulePublish();return;}
-            let items=[];try{items=parseLiveList(await fetchProxyText(s.url,15000,true));if(!items.length)failures.push((s.name||'直播源')+'：列表为空或格式不支持');}catch(e){failures.push((s.name||'直播源')+'：'+(e.name==='AbortError'?'连接超时':e.message||'连接失败'));}
+            let items=[];try{items=parseLiveList(await fetchProxyText(s.url,15000,true),s.url);if(!items.length)failures.push((s.name||'直播源')+'：列表为空或格式不支持');}catch(e){failures.push((s.name||'直播源')+'：'+(e.name==='AbortError'?'连接超时':e.message||'连接失败'));}
             if(generation!==liveGeneration)return;
             if(items.length){perSource.set(s.url,items);saved[s.url]={time:Date.now(),items};revision++;}
             completed++;schedulePublish();

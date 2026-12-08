@@ -26,6 +26,7 @@ async function fetchSourceResponse(url, headers, signal) {
         } catch (e) { if(signal?.aborted) throw e; }
     }
     const base = PROXY_URL + encodeURIComponent(url);
+    if(window.AndroidTV){const response=await fetch(base,{headers,signal});if(!response.ok)throw Error('HTTP '+response.status);return response;}
     const target = window.ProxyAuth?.addAuthToProxyUrl ? await window.ProxyAuth.addAuthToProxyUrl(base) : base;
     const response = await fetch(target, {headers, signal});
     if (!response.ok) throw new Error('HTTP '+response.status);
