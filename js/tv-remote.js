@@ -2666,7 +2666,7 @@
                 if(!film)throw Error('暂无更多资料');
                 const custom=source.startsWith('custom_')?getCustomApiInfo(source.slice(7)):null;
                 const params=new URLSearchParams({id:film.vod_id,source:custom?'custom':source});
-                if(custom)params.set('customApi',custom.url);
+                if(custom){params.set('customApi',custom.url);if(custom.detail)params.set('customDetail',custom.detail);}
                 const res=await fetch('/api/detail?'+params.toString());const d=await res.json();const info=d.videoInfo||{};
                 const target=document.getElementById('movieExtra');
                 if(target && getPromptOverlay().classList.contains('movie-sheet'))target.innerHTML='<p>'+[info.year,info.area,info.type].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'</p><p>导演：'+esc(String(info.director||film.vod_director||'暂无'))+'</p><p>演员：'+esc(String(info.actor||info.actors||film.vod_actor||'暂无'))+'</p><p>'+esc(String(info.desc||film.vod_content||'暂无剧情简介').replace(/<[^>]*>/g,''))+'</p>';

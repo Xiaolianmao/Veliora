@@ -75,3 +75,5 @@ const releaseContext=vm.createContext({clearInterval:()=>{}});
 vm.runInContext('let count=0,progressSaveInterval=1,currentHls={destroy(){count++}},art={destroy(){count++}};'+releaseCode+';releaseWebPlayback();releaseWebPlayback();',releaseContext);
 assert.equal(vm.runInContext('count',releaseContext),2);
 assert.equal(vm.runInContext('art===null&&currentHls===null&&progressSaveInterval===null',releaseContext),true);
+
+assert.match(tv,/params\.set\('customDetail',custom\.detail\)/);
