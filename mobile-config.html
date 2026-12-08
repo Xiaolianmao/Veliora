@@ -7,6 +7,27 @@
 <title>光屿 · 片源管理</title>
 <style>
 :root{color-scheme:dark;--bg:#141414;--panel:#202020;--text:#fff;--dim:#b3b3b3;--red:#e50914;--line:#383838;font-family:system-ui,"Microsoft YaHei",sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}button,input,textarea{font:inherit}button{cursor:pointer}header{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,20px);border-bottom:1px solid var(--line)}.brand{font-size:28px;font-weight:800;color:var(--red)}.tag,.counter,.tip,footer{color:var(--dim);font-size:13px}main{max-width:1440px;margin:auto;padding:40px 5vw 100px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px 40px;align-items:start}.hero{grid-column:1/-1;padding:0 0 30px;border-bottom:1px solid var(--line)}.eyebrow{color:var(--dim);font-size:13px}h1{font-size:clamp(30px,4vw,48px);margin:8px 0;letter-spacing:-1px}.hero p{color:var(--dim);line-height:1.7;margin:0}.status{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:13px}.dot{width:8px;height:8px;border-radius:50%;background:#888}.dot.ready{background:#68c99b}.section-head{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}.section-head h2{margin:0;font-size:22px}.tabs{grid-column:1;display:grid;gap:8px;align-self:start}.tabs .btn{text-align:left;background:#202020}.tabs .btn[aria-selected=true]{background:#333;border-left:4px solid var(--red)}.batch-panel{grid-column:1;grid-row:4}.sources{grid-column:2;grid-row:3/span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.source{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;min-width:0}.source-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.source-index{color:var(--dim);font-size:13px}.field{display:block;margin-bottom:16px}.field span{display:block;font-size:13px;color:var(--dim);margin-bottom:8px}input[type=text],input[type=url],textarea{width:100%;min-height:46px;padding:12px;background:#141414;color:#fff;border:1px solid #454545;border-radius:6px;outline:none}textarea{resize:vertical}input:focus,textarea:focus{border-color:#fff}.switch-line{display:flex;align-items:center;gap:8px;font-size:13px}.switch-line input{accent-color:var(--red);width:18px;height:18px}.btn,.del{border:1px solid #454545;background:#303030;color:#fff;border-radius:6px;padding:12px 16px;min-height:44px}.del{font-size:12px;min-height:34px;padding:6px 12px}.btn.primary{background:var(--red);border-color:var(--red);font-weight:700}.btn:disabled{opacity:.4}.row-actions{display:flex;gap:12px;flex-wrap:wrap}.save-actions{grid-column:2;justify-content:flex-end}.empty{grid-column:1/-1;border:1px dashed #444;border-radius:10px;padding:48px 20px;text-align:center;color:var(--dim)}.tip,footer{grid-column:1/-1;line-height:1.8}footer{border-top:1px solid var(--line);padding-top:20px}#message{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);max-width:90vw;padding:16px 24px;background:#333;border:1px solid #555;border-radius:8px;display:none;z-index:8}#message.error{background:#54282b}@media(max-width:900px){main{display:flex;flex-direction:column;padding:24px 20px 60px;gap:18px}main>*{width:100%}.tabs{display:flex}.tabs .btn{flex:1;text-align:center}.sources{grid-template-columns:1fr}.save-actions .btn{flex:1}.hero{padding-bottom:22px}header{height:64px}.source{padding:16px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+/* Batch import: full-width workspace above source cards. */
+main{grid-template-columns:minmax(0,1fr);gap:20px}
+.tabs{grid-column:1/-1;display:flex;gap:8px}
+.tabs .btn{min-width:132px;text-align:center}
+.tabs .btn[aria-selected=true]{border-left:1px solid var(--red);background:var(--red);border-color:var(--red)}
+.batch-panel{grid-column:1/-1;grid-row:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 20px;padding:24px 0;border-bottom:1px solid var(--line)}
+.batch-heading{grid-column:1/-1;display:flex;align-items:baseline;gap:14px}
+.batch-heading h3{font-size:20px;margin:0;font-weight:700}
+.batch-caption,.batch-help,.batch-label{color:var(--dim);font-size:13px}
+.batch-label{grid-column:1/-1}
+.batch-panel textarea{grid-column:1/-1;min-height:156px;line-height:1.65;padding:16px;border-radius:8px;background:#1b1b1b;border:1px solid #383838;resize:vertical}
+.batch-panel textarea::placeholder{color:#858585}
+.batch-panel textarea:focus{border-color:#e50914;box-shadow:0 0 0 2px rgba(229,9,20,.16)}
+.batch-help{margin:0;align-self:center;line-height:1.6}
+.batch-submit{background:var(--red);border-color:var(--red);font-weight:700;min-width:144px}
+.batch-submit:hover{background:#c90812}
+.batch-submit:focus-visible{outline:2px solid white;outline-offset:3px}
+.sources{grid-column:1/-1;grid-row:auto}
+.save-actions{grid-column:1/-1}
+@media(max-width:600px){.batch-panel{grid-template-columns:1fr;padding:16px 0;gap:10px}.batch-heading{flex-wrap:wrap;gap:6px 12px}.batch-submit{width:100%}.tabs .btn{min-width:0}.batch-panel textarea{min-height:150px}}
 </style>
 </head>
 <body>
@@ -19,7 +40,7 @@
 <div class="status"><span id="statusDot" class="dot"></span><span id="statusText">正在连接电视…</span></div>
 </section>
 <div class="section-head"><h2>片源管理</h2><span class="counter" id="counter">0 / 5</span></div>
-<div class="tabs" role="tablist"><button class="btn" id="vodTab" role="tab">点播源</button><button class="btn" id="liveTab" role="tab">直播源</button></div><div class="source batch-panel"><label class="field"><span>批量导入 · 每行一个网址或 名称,网址</span><textarea id="batch" rows="4" style="width:100%;background:#161616;color:white;border:1px solid #444;padding:12px;border-radius:4px" placeholder="粘贴多行地址"></textarea></label><button class="btn" id="batchAdd">批量添加</button></div><div class="sources" id="sources"><div class="empty">正在读取电视上的片源…</div></div>
+<div class="tabs" role="tablist"><button class="btn" id="vodTab" role="tab">点播源</button><button class="btn" id="liveTab" role="tab">直播源</button></div><section class="batch-panel" aria-labelledby="batchTitle"><div class="batch-heading"><h3 id="batchTitle">批量导入</h3><span class="batch-caption">一次添加多个片源</span></div><label class="batch-label" for="batch">片源地址</label><textarea id="batch" aria-describedby="batchHelp" rows="6" placeholder="https://example.com/api&#10;片源名称,https://example.com/api" spellcheck="false"></textarea><p class="batch-help" id="batchHelp">每行填写一个网址，也可使用「名称,网址」格式。</p><button class="btn batch-submit" id="batchAdd" type="button">＋ 批量添加</button></section><div class="sources" id="sources"><div class="empty">正在读取电视上的片源…</div></div>
 <div class="row-actions save-actions">
 <button id="add" type="button" class="btn ghost">＋ 添加片源</button>
 <button id="save" type="button" class="btn primary">保存并同步到电视</button>
