@@ -2,19 +2,6 @@ name: 构建光屿电视安装包
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/build-tv-apk.yml'
-      - 'android/**'
-      - 'css/**'
-      - 'js/**'
-      - 'libs/**'
-      - 'image/**'
-      - 'index.html'
-      - 'player.html'
-      - 'mobile-config.html'
-      - 'tests/**'
 
 permissions:
   contents: read
