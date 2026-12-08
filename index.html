@@ -46,11 +46,10 @@
          深处按返回时 discFilters 以半透明浮层形式弹出） -->
     <section class="tv-view" id="viewDiscover">
         <div id="discFilters" aria-label="影视筛选">
-            <div class="disc-header"><h2>发现</h2><span id="discSummary" aria-live="polite"></span></div>
-            <div class="disc-row"><span class="disc-label">片种</span><div class="chips" id="discForm"></div></div>
+            <span id="discSummary" class="disc-sr-only" aria-live="polite"></span>
+            <div class="disc-topline"><div class="disc-row"><span class="disc-label">片种</span><div class="chips" id="discForm"></div></div><div class="disc-row"><span class="disc-label">排序</span><div class="chips" id="discSort"></div></div></div>
             <div class="disc-row"><span class="disc-label">类型</span><div class="chips" id="discGenre"></div></div>
             <div class="disc-row"><span class="disc-label">地区</span><div class="chips" id="discCountry"></div></div>
-            <div class="disc-row"><span class="disc-label">排序</span><div class="chips" id="discSort"></div></div>
             <div class="disc-row"><span class="disc-label">标签</span><div class="chips" id="discTags"></div></div>
         </div>
         <div class="tv-grid"><div class="grid-scroll" id="discResults"></div></div>
