@@ -1,3 +1,9 @@
+function sourceTimeoutSignal(ms) {
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+    const controller = new AbortController();
+    setTimeout(()=>controller.abort(),ms);
+    return controller.signal;
+}
 function sourceQuery(base, query) {
     const url = new URL(base);
     for (const [key,value] of new URLSearchParams(query.replace(/^\?/,''))) url.searchParams.set(key,value);
@@ -50,8 +56,6 @@ async function handleApiRequest(url) {
                 // 添加鉴权参数到代理URL
                 const response = await fetchSourceResponse(apiUrl, API_CONFIG.search.headers, controller.signal);
                 
-                clearTimeout(timeoutId);
-                
                 if (!response.ok) {
                     throw new Error(`API请求失败: ${response.status}`);
                 }
@@ -77,9 +81,8 @@ async function handleApiRequest(url) {
                     code: 200,
                     list: data.list || [],
                 });
-            } catch (fetchError) {
+            } finally {
                 clearTimeout(timeoutId);
-                throw fetchError;
             }
         }
 
@@ -131,8 +134,6 @@ async function handleApiRequest(url) {
             try {
                 // 添加鉴权参数到代理URL
                 const response = await fetchSourceResponse(detailUrl, API_CONFIG.detail.headers, controller.signal);
-                
-                clearTimeout(timeoutId);
                 
                 if (!response.ok) {
                     throw new Error(`详情请求失败: ${response.status}`);
@@ -204,9 +205,8 @@ async function handleApiRequest(url) {
                         source_code: sourceCode
                     }
                 });
-            } catch (fetchError) {
+            } finally {
                 clearTimeout(timeoutId);
-                throw fetchError;
             }
         }
 
@@ -235,14 +235,13 @@ async function handleCustomApiSpecialDetail(id, customApi) {
         // 添加鉴权参数到代理URL
         const response = await fetchSourceResponse(detailUrl, undefined, controller.signal);
         
-        clearTimeout(timeoutId);
-        
         if (!response.ok) {
             throw new Error(`自定义API详情页请求失败: ${response.status}`);
         }
         
         // 获取HTML内容
         const html = await response.text();
+        clearTimeout(timeoutId);
         
         // 使用通用模式提取m3u8链接
         const generalPattern = /\$(https?:\/\/[^"'\s]+?\.m3u8)/g;
@@ -292,14 +291,13 @@ async function handleSpecialSourceDetail(id, sourceCode) {
         // 添加鉴权参数到代理URL
         const response = await fetchSourceResponse(detailUrl, undefined, controller.signal);
         
-        clearTimeout(timeoutId);
-        
         if (!response.ok) {
             throw new Error(`详情页请求失败: ${response.status}`);
         }
         
         // 获取HTML内容
         const html = await response.text();
+        clearTimeout(timeoutId);
         
         // 根据不同源类型使用不同的正则表达式
         let matches = [];
@@ -368,7 +366,7 @@ async function handleAggregatedSearch(searchQuery) {
             
             
             // 添加鉴权参数到代理URL
-            const fetchPromise = fetchSourceResponse(apiUrl, API_CONFIG.search.headers, AbortSignal.timeout(8000));
+            const fetchPromise = fetchSourceResponse(apiUrl, API_CONFIG.search.headers, sourceTimeoutSignal(8000));
             
             const response = await fetchPromise;
             
@@ -474,7 +472,7 @@ async function handleMultipleCustomSearch(searchQuery, customApiUrls) {
             
             
             // 添加鉴权参数到代理URL
-            const fetchPromise = fetchSourceResponse(fullUrl, API_CONFIG.search.headers, AbortSignal.timeout(8000));
+            const fetchPromise = fetchSourceResponse(fullUrl, API_CONFIG.search.headers, sourceTimeoutSignal(8000));
             
             const response = await fetchPromise;
             
@@ -594,7 +592,7 @@ async function testSiteAvailability(apiUrl) {
         // 使用更简单的测试查询
         const response = await fetch('/api/search?wd=test&customApi=' + encodeURIComponent(apiUrl), {
             // 添加超时
-            signal: AbortSignal.timeout(5000)
+            signal: sourceTimeoutSignal(5000)
         });
         
         // 检查响应状态

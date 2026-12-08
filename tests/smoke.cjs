@@ -60,3 +60,5 @@ assert.match(tv,/failures===sources.length/);
 
 assert.match(fs.readFileSync('js/api.js','utf8'),/function sourceQuery/);
 assert.match(fs.readFileSync('js/search.js','utf8'),/finally \{ clearTimeout\(pageTimeoutId\); \}/);
+
+assert.match(fs.readFileSync('js/api.js','utf8'),/function sourceTimeoutSignal/);
