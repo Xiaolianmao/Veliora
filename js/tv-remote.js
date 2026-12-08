@@ -95,6 +95,7 @@
     const imgUrlCache = new Map();
     function proxyImg(u) {
         if (!u) return '';
+        if(location.hostname.endsWith('.github.io')){try{const parsed=new URL(u);if(parsed.protocol==='https:')return parsed.href;}catch(e){}return '';}
         const hit = imgUrlCache.get(u);
         if (hit && Date.now() - hit.ts < 8 * 60 * 1000) return hit.url;
         const hash = (window.__ENV__ && window.__ENV__.PASSWORD) || '';
@@ -596,7 +597,7 @@
         const safeTitle = esc(item.title || '');
         tile.innerHTML = `
             <div class="thumb">
-                <img src="${proxyImg(item.cover)}" loading="lazy" decoding="async"
+                <img src="${esc(proxyImg(item.cover))}" referrerpolicy="no-referrer" loading="lazy" decoding="async"
                      onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';this.parentElement.classList.add('noimg');">
                 <div class="fallback" style="display:none">${safeTitle}</div>
                 ${item.rate ? `<div class="badge">★ ${esc(String(item.rate))}</div>` : ''}
