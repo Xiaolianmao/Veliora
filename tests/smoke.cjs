@@ -28,3 +28,5 @@ assert.match(tv,/homeRecommendationsV2/);assert.match(tv,/i\+=4/);assert.match(t
 assert.match(tv,/livePlaylistCacheV2/);assert.match(tv,/boundedMap\(sources,4/);assert.match(tv,/completed\+\+;schedulePublish\(\)/);console.log('PASS: cached and progressive live source loading');
 
 assert.match(tv,/liveLimit=32/);assert.match(tv,/setTimeout\(publish,180\)/);console.log('PASS: bounded live card rendering');
+
+assert.match(html,/id="discSort"/);assert.match(html,/id="discSummary"/);assert.match(tv,/focusGroup/);assert.match(tv,/aria-pressed/);console.log('PASS: structured discover filters');

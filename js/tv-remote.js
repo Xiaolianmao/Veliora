@@ -391,7 +391,7 @@
         if (name === 'home') {
             if (state.homeStale) { state.homeStale = false; loadHome(); }
         }
-        else if (name === 'discover') renderDiscover();
+        else if (name === 'discover') {renderDiscover();if(!document.getElementById('discResults').children.length)loadDiscover();}
         else if (name === 'search') { if(!document.getElementById('keyboard').children.length){buildKeyboard();renderQuery();} renderSearchHistoryChips(); }
         else if (name === 'settings') renderSettings();
         else if (name === 'history') renderHistoryView();
@@ -1900,20 +1900,15 @@
 
     function renderDiscover() {
         const d = state.discover;
-        const label = t => {
-            const s = document.createElement('span');
-            s.className = 'chips-label';
-            s.textContent = t;
-            return s;
-        };
         const reload = () => {
-            const focusText = current && current.textContent;   // 重渲染后焦点回到同一个 chip
+            const focusText = current && current.textContent;
+            const focusGroup=current&&current.parentElement&&current.parentElement.id;   // 重渲染后焦点回到同一个 chip
             d.pageStart = 0;
             renderDiscover();
             loadDiscover();
             if (focusText) {
                 const same = [...document.querySelectorAll('#discFilters .chip')]
-                    .find(c => c.textContent === focusText);
+                    .find(c => c.textContent === focusText && c.parentElement.id===focusGroup);
                 if (same) setFocus(same, false);
             }
         };
@@ -1921,7 +1916,6 @@
         // 形态 + 排序 + 换一批
         const form = document.getElementById('discForm');
         form.innerHTML = '';
-        form.appendChild(label('形态'));
         DISC_FORMS.forEach(f => form.appendChild(chipBtn(f, () => {
             if (d.form === f) return;
             d.form = f;
@@ -1929,11 +1923,8 @@
             d.delMode = false;
             reload();
         }, d.form === f ? 'on' : '')));
-        const spacer = document.createElement('span');
-        spacer.className = 'chips-spacer';
-        form.appendChild(spacer);
-        form.appendChild(label('排序'));
-        DISC_SORTS.forEach(([key, name]) => form.appendChild(chipBtn(name, () => {
+        const sort=document.getElementById('discSort');sort.textContent='';
+        DISC_SORTS.forEach(([key, name]) => sort.appendChild(chipBtn(name, () => {
             if (d.sort === key) return;
             d.sort = key;
             reload();
@@ -1942,7 +1933,6 @@
         // 类型（与地区/标签可任意组合）
         const g = document.getElementById('discGenre');
         g.innerHTML = '';
-        g.appendChild(label('类型'));
         g.appendChild(chipBtn('全部', () => { if (d.genre) { d.genre = ''; reload(); } }, d.genre === '' ? 'on' : ''));
         DISC_GENRES.forEach(x => g.appendChild(chipBtn(x, () => {
             d.genre = d.genre === x ? '' : x;
@@ -1952,7 +1942,6 @@
         // 地区
         const c = document.getElementById('discCountry');
         c.innerHTML = '';
-        c.appendChild(label('地区'));
         c.appendChild(chipBtn('全部', () => { if (d.country) { d.country = ''; reload(); } }, d.country === '' ? 'on' : ''));
         DISC_COUNTRIES.forEach(x => c.appendChild(chipBtn(x, () => {
             d.country = d.country === x ? '' : x;
@@ -1962,7 +1951,6 @@
         // 自定义标签（多选叠加，如：治愈 / 烧脑 / 高智商）
         const t = document.getElementById('discTags');
         t.innerHTML = '';
-        t.appendChild(label('标签'));
         getUserTags().forEach(tag => {
             const selected = d.tags.includes(tag);
             t.appendChild(chipBtn(tag, () => {
@@ -2001,8 +1989,10 @@
             }, d.delMode ? 'warn' : '', d.delMode ? 'check' : 'del'));
         }
 
-        // 首次进入自动加载
-        if (!document.getElementById('discResults').children.length) loadDiscover();
+        const summary=document.getElementById('discSummary');
+        summary.textContent=[d.form,d.genre||'全部类型',d.country||'全部地区',...d.tags].join(' · ');
+        document.querySelectorAll('#discFilters .chip').forEach(el=>{el.setAttribute('role','button');el.setAttribute('aria-pressed',String(el.classList.contains('on')));});
+        // Initial load is owned by showView; reload owns subsequent requests.
     }
 
     // 追加式加载：append=true 时把下一批 20 条接到网格尾部（焦点滚到底自动触发）。
