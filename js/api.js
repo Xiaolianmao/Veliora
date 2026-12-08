@@ -228,11 +228,13 @@ async function handleApiRequest(url) {
 async function handleCustomApiSpecialDetail(id, customApi) {
     try {
         // 构建详情页URL
-        const detailUrl = `${customApi}/index.php/vod/detail/id/${id}.html`;
+        const detailUrl = `${customApi.replace(/\/+$/, '')}/index.php/vod/detail/id/${id}.html`;
         
         // 添加超时处理
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
+        let html;
+        try {
         
         // 添加鉴权参数到代理URL
         const response = await fetchSourceResponse(detailUrl, undefined, controller.signal);
@@ -242,11 +244,11 @@ async function handleCustomApiSpecialDetail(id, customApi) {
         }
         
         // 获取HTML内容
-        const html = await response.text();
-        clearTimeout(timeoutId);
+        html = await response.text();
+        } finally { clearTimeout(timeoutId); }
         
         // 使用通用模式提取m3u8链接
-        const generalPattern = /\$(https?:\/\/[^"'\s]+?\.m3u8)/g;
+        const generalPattern = /\$(https?:\/\/[^"'\s]+?\.m3u8(?:\?[^"'\s<>#)]*)?)/gi;
         let matches = html.match(generalPattern) || [];
         
         // 处理链接
@@ -284,11 +286,13 @@ async function handleCustomApiSpecialDetail(id, customApi) {
 async function handleSpecialSourceDetail(id, sourceCode) {
     try {
         // 构建详情页URL（使用配置中的detail URL而不是api URL）
-        const detailUrl = `${API_SITES[sourceCode].detail}/index.php/vod/detail/id/${id}.html`;
+        const detailUrl = `${API_SITES[sourceCode].detail.replace(/\/+$/, '')}/index.php/vod/detail/id/${id}.html`;
         
         // 添加超时处理
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
+        let html;
+        try {
         
         // 添加鉴权参数到代理URL
         const response = await fetchSourceResponse(detailUrl, undefined, controller.signal);
@@ -298,21 +302,21 @@ async function handleSpecialSourceDetail(id, sourceCode) {
         }
         
         // 获取HTML内容
-        const html = await response.text();
-        clearTimeout(timeoutId);
+        html = await response.text();
+        } finally { clearTimeout(timeoutId); }
         
         // 根据不同源类型使用不同的正则表达式
         let matches = [];
         
         if (sourceCode === 'ffzy') {
             // 非凡影视使用特定的正则表达式
-            const ffzyPattern = /\$(https?:\/\/[^"'\s]+?\/\d{8}\/\d+_[a-f0-9]+\/index\.m3u8)/g;
+            const ffzyPattern = /\$(https?:\/\/[^"'\s]+?\/\d{8}\/\d+_[a-f0-9]+\/index\.m3u8(?:\?[^"'\s<>#)]*)?)/gi;
             matches = html.match(ffzyPattern) || [];
         }
         
         // 如果没有找到链接或者是其他源类型，尝试一个更通用的模式
         if (matches.length === 0) {
-            const generalPattern = /\$(https?:\/\/[^"'\s]+?\.m3u8)/g;
+            const generalPattern = /\$(https?:\/\/[^"'\s]+?\.m3u8(?:\?[^"'\s<>#)]*)?)/gi;
             matches = html.match(generalPattern) || [];
         }
         // 去重处理，避免一个播放源多集显示
