@@ -139,7 +139,7 @@ internal class LocalConfigServer(
                         else respond(socket, 200, data, "application/json; charset=utf-8")
                     } else if (method == "POST") {
                         val len = headers["content-length"]?.toIntOrNull() ?: -1
-                        if (len !in 1..140000) {
+                        if (len !in 1..2097152) {
                             respond(socket, 400, "{\"error\":\"请求数据大小无效\"}", "application/json; charset=utf-8")
                             return
                         }
@@ -149,14 +149,8 @@ internal class LocalConfigServer(
                                 respond(socket, 400, "{\"error\":\"内容格式错误\"}", "application/json; charset=utf-8")
                                 return
                             }
-                        if (sources.length() > 60) {
-                            respond(socket, 400, "{\"error\":\"最多保存60个片源\"}", "application/json; charset=utf-8")
-                            return
-                        }
                         val cleaned = JSONArray()
                         val seen = HashSet<String>()
-                        var vodCount = 0
-                        var liveCount = 0
                         for (i in 0 until sources.length()) {
                             val item = sources.optJSONObject(i) ?: run {
                                 respond(socket, 400, "{\"error\":\"片源格式无效\"}", "application/json; charset=utf-8")
@@ -173,11 +167,6 @@ internal class LocalConfigServer(
                             }
                             val kind = if (item.optString("kind") == "live") "live" else "vod"
                             if (!seen.add("$kind|$url")) continue
-                            if (kind == "live") liveCount++ else vodCount++
-                            if (vodCount > 50 || liveCount > 10) {
-                                respond(socket, 400, "{\"error\":\"点播最多50个，直播最多10个\"}", "application/json; charset=utf-8")
-                                return
-                            }
                             cleaned.put(JSONObject()
                                 .put("name", name).put("url", url)
                                 .put("kind", if (item.optString("kind") == "live") "live" else "vod")

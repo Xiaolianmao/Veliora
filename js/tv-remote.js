@@ -2121,7 +2121,7 @@
         if(!entries.length){toast('暂无自定义源');return;}
         const results=[];
         const task=optGate.open('<div>全部自定义源检测</div><div id="sourceHealth" style="max-height:50vh;overflow:auto;font-size:1.1vw;text-align:left;margin-top:2vh">正在检测…</div>',[{text:'关闭',value:true}]);
-        boundedMap(entries,3,async(s)=>{
+        boundedMap(entries,4,async(s)=>{
             let status='连接失败或超时';
             try{const url=new URL(s.url);if(s.kind==='vod'){url.searchParams.set('ac','videolist');url.searchParams.set('pg','1');}const raw=await fetchProxyText(url.toString(),8000);status='已连接，格式错误';if(s.kind==='live'){if(parseLiveList(raw).length)status='列表可用';}else{const data=JSON.parse(raw);if(Array.isArray(data.list))status=data.list.length?'接口可用':'接口可达但无内容';}}catch(e){}
             results.push(esc(s.name)+' · '+(s.kind==='live'?'直播':'点播')+'：'+status);
@@ -2163,8 +2163,6 @@
     }
 
     async function addCustomSource() {
-        const max = (typeof CUSTOM_API_CONFIG !== 'undefined' && CUSTOM_API_CONFIG.maxSources) || 5;
-        if (getCustomAPIs().length >= max) { toast(`最多支持 ${max} 个自定义源`); return; }
         const name = await promptGate.open('自定义源名称');
         if (!name) return;
         let url = await promptGate.open('API 地址（如 https://example.com/api.php/provide/vod）', { charset: 'url' });
@@ -2177,6 +2175,7 @@
         ]);
         if (isAdult === null) return;
         const apis = getCustomAPIs();
+        if(apis.some(s=>s.url===url)){toast('该片源已存在');return;}
         apis.push({ name, url, isAdult });
         store.set('customAPIs', apis);
         setSelected(getSelected().concat('custom_' + (apis.length - 1)));
@@ -2599,7 +2598,7 @@
         filters.querySelectorAll('.chip').forEach(el=>{el.setAttribute('role','button');el.setAttribute('aria-pressed',String(el.classList.contains('on')));});
 
         const rawSources=store.get('liveSources',[]);
-        const sources=Array.isArray(rawSources)?rawSources.filter(s=>s&&s.enabled!==false&&typeof s.url==='string').slice(0,10):[];
+        const sources=Array.isArray(rawSources)?rawSources.filter(s=>s&&s.enabled!==false&&typeof s.url==='string'): [];
         const signature=JSON.stringify(sources.map(s=>s.url));
         if(liveBusy&&!force&&liveActiveSignature===signature){if(liveCache)renderLiveChannels();return;}
         if(liveCache&&!force&&liveActiveSignature===signature){renderLiveChannels();return;}
@@ -2655,7 +2654,7 @@
         (async()=>{
             try{
                 let source,film;
-                for(const candidate of getSources().slice(0,4)){
+                for(const candidate of getSources()){
                     const list=applyYellowFilter(await searchByAPIAndKeyWord(candidate,item.title));
                     film=list.find(x=>String(x.vod_name).trim()===String(item.title).trim());
                     if(film){source=candidate;break;}

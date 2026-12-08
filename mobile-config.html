@@ -57,7 +57,7 @@ var webMode=new URLSearchParams(location.search).get("mode")==="web" && !window.
 function readLocal(k){try{return JSON.parse(localStorage.getItem(k))||[];}catch(e){return [];}}
 if(webMode){document.querySelector(".tag").textContent="网页片源管理";document.querySelector(".hero p").textContent="统一管理点播接口与直播列表，保存到当前浏览器。";document.querySelector(".tip").textContent="点播支持苹果 CMS V10 接口，直播支持 M3U 频道列表。请添加你有权使用的资源。配置仅保存在当前浏览器。";document.querySelector("footer").textContent="光屿 · 浏览器本地配置";var back=document.createElement("a");back.href="index.html";back.textContent="返回光屿";back.style.color="#fff";document.querySelector("header").appendChild(back);document.getElementById("save").textContent="保存片源";}
 var sources=[],kind='vod',loaded=false;var drafts={vod:'',live:''};
-function limit(){return kind==='live'?10:50;}
+
 function visible(){return sources.filter(s=>s.kind===kind);}
 var nodes=document.getElementById("sources");
 var counter=document.getElementById("counter");
@@ -78,7 +78,7 @@ function field(label,value,type,placeholder,onInput){
  wrapper.appendChild(title);wrapper.appendChild(input);return wrapper;
 }
 function render(){
- document.getElementById("vodTab").setAttribute("aria-selected",kind==="vod");document.getElementById("liveTab").setAttribute("aria-selected",kind==="live");nodes.textContent="";counter.textContent=visible().length+" / "+limit();add.disabled=!loaded||visible().length>=limit();document.getElementById("vodTab").style.borderColor=kind==="vod"?"#e50914":"#454545";document.getElementById("liveTab").style.borderColor=kind==="live"?"#e50914":"#454545";
+ document.getElementById("vodTab").setAttribute("aria-selected",kind==="vod");document.getElementById("liveTab").setAttribute("aria-selected",kind==="live");nodes.textContent="";counter.textContent=visible().length+" 个片源";add.disabled=!loaded;document.getElementById("vodTab").style.borderColor=kind==="vod"?"#e50914":"#454545";document.getElementById("liveTab").style.borderColor=kind==="live"?"#e50914":"#454545";
  if(!visible().length){var empty=document.createElement("div");empty.className="empty";empty.textContent="还没有片源，点击下方「添加片源」开始。";nodes.appendChild(empty);}
  visible().forEach(function(item,i){
   var card=document.createElement("div");card.className="source";
@@ -104,7 +104,7 @@ function api(method,data){
  .then(function(r){return r.json().then(function(body){if(!r.ok)throw Error(body.error||"连接失败");return body;});});
 }
 add.addEventListener("click",function(){
- if(!loaded||visible().length>=limit()){notify("已达到数量上限",true);return;}
+ if(!loaded)return;
  sources.push({name:"",url:"",enabled:true,isAdult:false,kind:kind});
  render();
  var last=nodes.lastElementChild;if(last){var input=last.querySelector("input");if(input)input.focus();}
@@ -112,7 +112,7 @@ add.addEventListener("click",function(){
 function switchKind(next){var batch=document.getElementById("batch");drafts[kind]=batch.value;kind=next;batch.value=drafts[kind];render();}
 document.getElementById("vodTab").onclick=function(){switchKind("vod");};
 document.getElementById("liveTab").onclick=function(){switchKind("live");};
-document.getElementById("batchAdd").onclick=function(){if(!loaded)return;var n=0;document.getElementById("batch").value.split(/\r?\n/).forEach(function(line){line=line.trim();var match=line.match(/https?:\/\/\S+/i);if(!match||visible().length>=limit())return;var url=match[0].replace(/\/$/,"");if(sources.some(s=>s.kind===kind&&s.url===url))return;var parsed;try{parsed=new URL(url);}catch(e){return;}if(!parsed.hostname)return;var name=line.slice(0,match.index).replace(/[,，\s]+$/,"").trim()||parsed.hostname;sources.push({name:name.slice(0,45),url:url,enabled:true,isAdult:false,kind:kind});n++;});render();notify("新增 "+n+" 条片源");};
+document.getElementById("batchAdd").onclick=function(){if(!loaded)return;var n=0;document.getElementById("batch").value.split(/\r?\n/).forEach(function(line){line=line.trim();var match=line.match(/https?:\/\/\S+/i);if(!match)return;var url=match[0].replace(/\/$/,"");if(sources.some(s=>s.kind===kind&&s.url===url))return;var parsed;try{parsed=new URL(url);}catch(e){return;}if(!parsed.hostname)return;var name=line.slice(0,match.index).replace(/[,，\s]+$/,"").trim()||parsed.hostname;sources.push({name:name.slice(0,45),url:url,enabled:true,isAdult:false,kind:kind});n++;});render();notify("新增 "+n+" 条片源");};
 save.addEventListener("click",function(){if(!loaded)return;
  for(var i=0;i<sources.length;i++){
   var source=sources[i];

@@ -45,3 +45,5 @@ assert.doesNotMatch(html,/id="discTags"/);assert.doesNotMatch(tv,/getElementById
 assert.match(tv,/mobile-config\.html\?mode=web/);assert.match(fs.readFileSync('mobile-config.html','utf8'),/localStorage\.setItem\("customAPIs"/);console.log('PASS: browser source manager routing');
 
 assert.match(tv,/function canFocus\(el\)/);assert.match(tv,/if\(!?e\.repeat|if \(!e\.repeat/);assert.match(tv,/current!==entryFocus/);console.log('PASS: remote focus scope and repeat protection');
+
+assert.doesNotMatch(tv,/\.slice\(0,10\)/);assert.doesNotMatch(fs.readFileSync('mobile-config.html','utf8'),/function limit\(/);assert.doesNotMatch(fs.readFileSync('android/app/src/main/java/org/veliora/television/LocalConfigServer.kt','utf8'),/sources\.length\(\) > 60|liveCount > 10/);console.log('PASS: no fixed source count caps');
