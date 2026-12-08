@@ -34,3 +34,5 @@ assert.match(html,/id="discSort"/);assert.match(html,/id="discSummary"/);assert.
 assert.match(html,/class="disc-topline"/);assert.equal((html.match(/id="discSort"/g)||[]).length,1);console.log('PASS: wide TV filter grouping');
 
 assert.match(html,/id="liveFilterPanel"/);assert.match(html,/id="discFilters" class="tv-filter-panel"/);console.log('PASS: shared TV filter layout');
+
+assert.match(tv,/if\(d.pendingReload\)\{d.pendingReload=false;loadDiscover\(false\)/);console.log('PASS: queued discover filter reload');

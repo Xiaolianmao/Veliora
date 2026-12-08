@@ -2002,8 +2002,9 @@
     async function loadDiscover(append) {
         const d = state.discover;
         const box = document.getElementById('discResults');
-        if (d.loading) return;
+        if (d.loading) {if(!append)d.pendingReload=true;return;}
         d.loading = true;
+        d.pendingReload=false;
         // append 时不亮遮罩（滚到底自动续加载），也就无从取消
         let gen = null;
         if (!append) {
@@ -2023,7 +2024,7 @@
                 `&start=${d.pageStart}`;
             const data = await fetchDoubanData(url);
             // 已取消：结果直接丢弃，原来的网格内容保持不动
-            if (gen !== null && loadingCancelled(gen)) return;
+            if (d.pendingReload || (gen !== null && loadingCancelled(gen))) return;
             // 去重（豆瓣分页偶有条目重叠）
             const subs = ((data && data.data) || []).filter(it => {
                 const key = it.id || it.title;
@@ -2052,6 +2053,7 @@
         } finally {
             d.loading = false;
             if (!append) hideLoading();
+            if(d.pendingReload){d.pendingReload=false;loadDiscover(false);}
         }
     }
 
