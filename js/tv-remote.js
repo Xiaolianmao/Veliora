@@ -1001,7 +1001,10 @@
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeout);
         try {
-            const res = await fetchSourceResponse(url, undefined, controller.signal);
+            const base = PROXY + encodeURIComponent(url);
+            const target = window.ProxyAuth && window.ProxyAuth.addAuthToProxyUrl
+                ? await window.ProxyAuth.addAuthToProxyUrl(base) : base;
+            const res = await fetch(target, { signal: controller.signal });
             if (!res.ok) throw Error('HTTP '+res.status);
             return await res.text();
         } catch (e) {
@@ -2491,15 +2494,7 @@
     // 直播独立配置；不参与点播聚合搜索。
     let liveUpdatedAt=0, liveActiveSignature='', liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=32;
     async function readLivePlaylist(url) {
-        if(!window.AndroidTV)return parseLiveList(await fetchProxyText(url,15000,true),url);
-        const controller=new AbortController();
-        const timer=setTimeout(()=>controller.abort(),18000);
-        try{
-            const response=await fetch('/native-playlist?url='+encodeURIComponent(url),{signal:controller.signal,cache:'no-store'});
-            const raw=await response.text();
-            if(!response.ok){let message='HTTP '+response.status;try{message=JSON.parse(raw).error||message;}catch(e){}throw Error(message);}
-            return parseLiveList(raw,response.headers.get('X-Playlist-URL')||url);
-        }finally{clearTimeout(timer);}
+        return parseLiveList(await fetchProxyText(url,10000,true),url);
     }
     function parseLiveList(text, baseUrl) {
         const channels=[];

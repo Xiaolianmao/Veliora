@@ -89,3 +89,5 @@ assert.match(tv,/await readLivePlaylist\(s.url\)/);assert.match(tv,/列表为空
 assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('#EXTM3U\r#extinf:-1 tvg-name="BBC",BBC, News\rhttps://example.com/a')+')[0].name',context),'BBC, News');
 assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('地方，#genre#\n厦门，https://example.com/a')+')[0].group',context),'地方');
 assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nhttps://example.com/a.ts')+').length',context),0);
+
+assert.match(tv,/const base = PROXY \+ encodeURIComponent\(url\)/);assert.match(tv,/fetchProxyText\(url,10000,true\)/);
