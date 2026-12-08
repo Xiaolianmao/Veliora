@@ -39,3 +39,5 @@ assert.match(html,/id="liveFilterPanel"/);assert.match(html,/id="discFilters" cl
 assert.match(tv,/kb-clear/);assert.match(tv,/kb-search/);assert.match(tv,/kb-mode/);assert.match(fs.readFileSync('css/tv.css','utf8'),/#viewSearch #keyboard\{width:100%;max-width:none/);console.log('PASS: full-width search keyboard');
 
 assert.match(tv,/const discoverCache=new Map/);assert.match(tv,/if \(!active\(\)\) return/);console.log('PASS: nonblocking discover and request generation');
+
+assert.doesNotMatch(html,/id="discTags"/);assert.doesNotMatch(tv,/getElementById\('discTags'\)/);assert.match(tv,/const tagsParam = d\.form;/);console.log('PASS: discover without custom tag controls');

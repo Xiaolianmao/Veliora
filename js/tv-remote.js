@@ -1921,8 +1921,6 @@
         DISC_FORMS.forEach(f => form.appendChild(chipBtn(f, () => {
             if (d.form === f) return;
             d.form = f;
-            d.tags = [];
-            d.delMode = false;
             reload();
         }, d.form === f ? 'on' : '')));
         const sort=document.getElementById('discSort');sort.textContent='';
@@ -1932,7 +1930,7 @@
             reload();
         }, d.sort === key ? 'on' : '')));
 
-        // 类型（与地区/标签可任意组合）
+        // 类型（与地区可组合）
         const g = document.getElementById('discGenre');
         g.innerHTML = '';
         g.appendChild(chipBtn('全部', () => { if (d.genre) { d.genre = ''; reload(); } }, d.genre === '' ? 'on' : ''));
@@ -1950,49 +1948,8 @@
             reload();
         }, d.country === x ? 'on' : '')));
 
-        // 自定义标签（多选叠加，如：治愈 / 烧脑 / 高智商）
-        const t = document.getElementById('discTags');
-        t.innerHTML = '';
-        getUserTags().forEach(tag => {
-            const selected = d.tags.includes(tag);
-            t.appendChild(chipBtn(tag, () => {
-                if (d.delMode) {
-                    saveUserTags(getUserTags().filter(x => x !== tag));
-                    const wasSelected = d.tags.includes(tag);
-                    d.tags = d.tags.filter(x => x !== tag);
-                    if (!getUserTags().length) d.delMode = false;
-                    renderDiscover();
-                    setTimeout(() => setFocus(document.querySelector('#discTags .chip')), 60);
-                    if (wasSelected) { d.pageStart = 0; loadDiscover(); }
-                    toast('已删除标签：' + tag);
-                    return;
-                }
-                d.tags = selected ? d.tags.filter(x => x !== tag) : d.tags.concat(tag);
-                reload();
-            }, d.delMode ? 'warn' : (selected ? 'on' : ''), d.delMode ? 'close' : null));
-        });
-        t.appendChild(chipBtn('添加标签', async () => {
-            const tag = await promptGate.open('输入自定义标签（如：治愈 / 烧脑 / 高分；中文可用物理键盘输入）');
-            if (!tag) return;
-            const tags = getUserTags();
-            if (tags.includes(tag)) { toast('标签已存在'); return; }
-            tags.push(tag);
-            saveUserTags(tags);
-            d.tags.push(tag);   // 添加即选中参与筛选
-            reload();
-            toast('已添加标签：' + tag);
-        }, null, 'add'));
-        if (getUserTags().length) {
-            t.appendChild(chipBtn(d.delMode ? '完成' : '删除标签', () => {
-                d.delMode = !d.delMode;
-                renderDiscover();
-                setTimeout(() => setFocus(document.querySelector('#discTags .chip')), 60);
-                if (d.delMode) toast('点击标签即可删除');
-            }, d.delMode ? 'warn' : '', d.delMode ? 'check' : 'del'));
-        }
-
         const summary=document.getElementById('discSummary');
-        summary.textContent=[d.form,d.genre||'全部类型',d.country||'全部地区',...d.tags].join(' · ');
+        summary.textContent=[d.form,d.genre||'全部类型',d.country||'全部地区'].join(' · ');
         document.querySelectorAll('#discFilters .chip').forEach(el=>{el.setAttribute('role','button');el.setAttribute('aria-pressed',String(el.classList.contains('on')));});
         // Initial load is owned by showView; reload owns subsequent requests.
     }
@@ -2020,7 +1977,7 @@
             box.innerHTML='<div style="grid-column:1/-1;color:var(--text-dim);padding:2vw" role="status">正在加载推荐…</div>';
         }
         try {
-            const tagsParam = [d.form, ...d.tags].join(',');
+            const tagsParam = d.form;
             const url =
                 `https://movie.douban.com/j/new_search_subjects?sort=${d.sort}&range=0,10` +
                 `&tags=${encodeURIComponent(tagsParam)}` +
