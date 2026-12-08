@@ -132,6 +132,11 @@
 
     // offsetParent 与 getBoundingClientRect 都会触发强制布局，首页有 70+ 张卡时一遍就要几毫秒。
     // 这里一次遍历同时拿到可见性与位置，几何导航直接复用这批 rect，避免同一次按键读两遍。
+    function canFocus(el) {
+        if(!el||!el.isConnected||el.offsetParent===null||el.disabled||el.getAttribute('aria-disabled')==='true'||el.closest('[hidden],[inert]'))return false;
+        const root=overlayEl||document.querySelector('.tv-view.active');
+        return overlayEl?overlayEl.contains(el):(!root||root.contains(el)||!!el.closest('#topbar'));
+    }
     function focusableRects() {
         const root = overlayEl || document.querySelector('.tv-view.active') || document;
         const list = [...root.querySelectorAll('.focusable')];
@@ -141,7 +146,7 @@
         }
         const out = [];
         for (const el of list) {
-            if (el.offsetParent === null || el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+            if (!canFocus(el)) continue;
             const rect = el.getBoundingClientRect();
             if (rect.width > 0) out.push({ el, rect });
         }
@@ -152,7 +157,7 @@
 
     let heroFollowTimer = null;
     function setFocus(el, scroll = true, rect = null) {
-        if (!el || el === current && el.classList.contains('focused')) return;
+        if (!canFocus(el) || el === current && el.classList.contains('focused')) return;
         clearTimeout(heroFollowTimer);
         if (current) current.classList.remove('focused');
         current = el;
@@ -301,14 +306,15 @@
 
     function navigate(dir) {
         // 焦点所在节点被重渲染移除时（如药丸区刷新），其 rect 全为 0，会把方向判断带偏
-        if (current && (!current.isConnected || current.offsetParent === null)) current = null;
+        if (!canFocus(current)) {if(current)current.classList.remove('focused');current=null;}
         if (fastNavigate(dir)) return;
         if (current && current.parentElement && current.parentElement.classList.contains('tv-row-track') && (dir === 'left' || dir === 'right')) return;
 
         const items = focusableRects();
         if (!current) {
-            const root = document.querySelector('.tv-view.active');
-            setFocus((root && root.querySelector('.focusable')) || (items[0] && items[0].el));
+            const root = overlayEl || document.querySelector('.tv-view.active');
+            const first=items.find(x=>root&&root.contains(x.el))||items[0];
+            if(first)setFocus(first.el);
             return;
         }
         const from = current.getBoundingClientRect();
@@ -332,7 +338,8 @@
             const overlap = horizontal ? Math.min(from.bottom,r.bottom)-Math.max(from.top,r.top) : Math.min(from.right,r.right)-Math.max(from.left,r.left);
             if (horizontal && (overlap <= 0 || cross > Math.max(from.height,r.height)*0.65)) continue;
             if (!horizontal && Math.abs(dy) < Math.min(from.height,r.height)*0.5) continue;
-            const score = primary + cross * (horizontal ? 4 : 1.3) + (overlap > 0 ? 0 : 70);
+            const score = primary + cross * (horizontal ? 4 : 1.3) + (overlap > 0 ? 0 : Math.max(70,from.width*.5));
+            if(horizontal && current.closest('#discFilters,#liveFilters,#keyboard,#navMenu')!==el.closest('#discFilters,#liveFilters,#keyboard,#navMenu'))continue;
             if (score < bestScore) { bestScore = score; best = el; bestRect = r; }
         }
         // 从键盘进拼音候选栏：落在第一个字（最常用的那个），而不是正上方碰巧对着的字
@@ -398,8 +405,9 @@
         else if (name === 'history') renderHistoryView();
         else if (name === 'live') renderLive();
         // 默认焦点
+        const entryFocus=current;
         setTimeout(() => {
-            if (state.view !== name || overlayEl) return;
+            if (state.view !== name || overlayEl || (current!==entryFocus && canFocus(current))) return;
             const back = typeof restoreFocus === 'function' ? restoreFocus() : null;
             if (back) setFocus(back);
             else if (name === 'home') setFocus(document.querySelector('#rows .tv-tile') || document.getElementById('heroPlay'));
@@ -459,7 +467,7 @@
             case 'ArrowDown':  e.preventDefault(); navigate('down'); break;
             case 'ArrowLeft':  e.preventDefault(); navigate('left'); break;
             case 'ArrowRight': e.preventDefault(); navigate('right'); break;
-            case 'Enter':      e.preventDefault(); if (current) current.click(); break;
+            case 'Enter':      e.preventDefault(); if (!e.repeat && canFocus(current)) current.click(); break;
             case 'Backspace':
             case 'Escape':
             case 'GoBack':
@@ -499,9 +507,12 @@
     }
 
     // 鼠标悬停也能获取焦点（兼容 PC 调试）
-    document.addEventListener('mouseover', (e) => {
-        const f = e.target.closest('.focusable');
-        if (f) setFocus(f, false);
+    let pointerX=null,pointerY=null;
+    document.addEventListener('mousemove', (e) => {
+        if(e.clientX===pointerX&&e.clientY===pointerY)return;
+        pointerX=e.clientX;pointerY=e.clientY;
+        if(window.AndroidTV)return;
+        const f=e.target.closest('.focusable');if(canFocus(f))setFocus(f,false);
     });
 
     // ============================================================

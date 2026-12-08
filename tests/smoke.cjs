@@ -43,3 +43,5 @@ assert.match(tv,/const discoverCache=new Map/);assert.match(tv,/if \(!active\(\)
 assert.doesNotMatch(html,/id="discTags"/);assert.doesNotMatch(tv,/getElementById\('discTags'\)/);assert.match(tv,/const tagsParam = d\.form;/);console.log('PASS: discover without custom tag controls');
 
 assert.match(tv,/mobile-config\.html\?mode=web/);assert.match(fs.readFileSync('mobile-config.html','utf8'),/localStorage\.setItem\("customAPIs"/);console.log('PASS: browser source manager routing');
+
+assert.match(tv,/function canFocus\(el\)/);assert.match(tv,/if\(!?e\.repeat|if \(!e\.repeat/);assert.match(tv,/current!==entryFocus/);console.log('PASS: remote focus scope and repeat protection');
