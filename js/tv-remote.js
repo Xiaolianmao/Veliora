@@ -931,10 +931,10 @@
         });
         const space = keyBtn('空格', 'key focusable wide', () => appendQuery(' '));
         const del = keyBtn('删除', 'key focusable wide act', deleteOne, 'backspace');
-        const clr = keyBtn('清空', 'key focusable', () => { pyBuf = ''; editQuery(''); });
-        const go = keyBtn('搜索', 'key focusable wide act', () => runSearch(), 'search');
+        const clr = keyBtn('清空', 'key focusable kb-clear', () => { pyBuf = ''; editQuery(''); });
+        const go = keyBtn('搜索', 'key focusable wide act kb-search', () => runSearch(), 'search');
         // 拼音选字 / 字母联想 切换，按键上显示的是当前模式
-        const mode = keyBtn(pyMode ? '拼音' : '字母', 'key focusable wide act', togglePinyin);
+        const mode = keyBtn(pyMode ? '拼音' : '字母', 'key focusable wide act kb-mode', togglePinyin);
         mode.id = 'kbMode';
         kb.append(space, del, clr, go, mode);
     }
@@ -1346,6 +1346,7 @@
 
     function renderSearchResults(list, guessed) {
         const box = document.getElementById('searchResults');
+        document.getElementById('keyboard').classList.toggle('has-results',list.length>0);
         box.innerHTML = '';
         if (!list.length) {
             const tip = hasCJK(state.query)
