@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/build-tv-apk.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-tv-apk.yml']
 
 permissions:
   contents: read
@@ -12,6 +15,7 @@ permissions:
 jobs:
   build-android-tv:
     if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Authorized native playlist APK build'
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Authorized restored live transport build'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
