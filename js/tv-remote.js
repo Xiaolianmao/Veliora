@@ -2476,7 +2476,7 @@
     // ============================================================
 
     // 直播独立配置；不参与点播聚合搜索。
-    let liveActiveSignature='', liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=32;
+    let liveUpdatedAt=0, liveActiveSignature='', liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=32;
     function parseLiveList(text) {
         const channels = [];
         let pending = null, txtGroup = '';
@@ -2584,10 +2584,10 @@
         filters.querySelectorAll('.chip').forEach(el=>{el.setAttribute('role','button');el.setAttribute('aria-pressed',String(el.classList.contains('on')));});
 
         const rawSources=store.get('liveSources',[]);
-        const sources=Array.isArray(rawSources)?rawSources.filter(s=>s&&s.enabled!==false&&typeof s.url==='string'): [];
+        const sources=Array.isArray(rawSources)?[...new Map(rawSources.filter(s=>s&&s.enabled!==false&&typeof s.url==='string').map(s=>[s.url,s])).values()]: [];
         const signature=JSON.stringify(sources.map(s=>s.url));
         if(liveBusy&&!force&&liveActiveSignature===signature){if(liveCache)renderLiveChannels();return;}
-        if(liveCache&&!force&&liveActiveSignature===signature){renderLiveChannels();return;}
+        if(liveCache&&liveCache.length&&!force&&liveActiveSignature===signature&&Date.now()-liveUpdatedAt<900000){renderLiveChannels();return;}
         liveActiveSignature=signature;liveBusy=true;
         const generation=++liveGeneration;
         const storageKey='livePlaylistCacheV2';
@@ -2600,8 +2600,9 @@
             if(generation!==liveGeneration)return;
             const grouped=new Map();
             for(const list of perSource.values())for(const c of list){
+                if(!c||typeof c.name!=='string'||typeof c.url!=='string')continue;
                 const name=c.name.trim();if(!name||name.length>100||/广告专用|扫码观看|最新网址/.test(name))continue;
-                const key=c.id?c.id.toLowerCase():name.toUpperCase().replace(/\s+/g,'')+'|'+(c.group||'');
+                const key=typeof c.id==='string'&&c.id?c.id.toLowerCase():name.toUpperCase().replace(/\s+/g,'')+'|'+(c.group||'');
                 if(!grouped.has(key))grouped.set(key,{name,category:liveCategory(c),logo:c.logo||'',id:c.id||'',group:c.group||'',urls:[]});
                 const group=grouped.get(key);if(!group.logo&&c.logo)group.logo=c.logo;if(!group.urls.includes(c.url))group.urls.push(c.url);
             }
@@ -2627,7 +2628,7 @@
             completed++;schedulePublish();
         });
         if(generation!==liveGeneration)return;
-        publish();liveBusy=false;
+        publish();liveBusy=false;liveUpdatedAt=Date.now();
         try{const active=Object.fromEntries(sources.filter(s=>saved[s.url]).map(s=>[s.url,saved[s.url]]));const serialized=JSON.stringify(active);if(serialized.length<1800000)localStorage.setItem(storageKey,serialized);}catch(e){}
         if(liveCache.length)enrichLiveLogos(liveCache,generation);
     }

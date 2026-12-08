@@ -15,7 +15,7 @@ async function fetchSourceResponse(url, headers, signal) {
 async function handleApiRequest(url) {
     const customApi = url.searchParams.get('customApi') || '';
     const customDetail = url.searchParams.get('customDetail') || '';
-    const source = url.searchParams.get('source') || 'heimuer';
+    const source = url.searchParams.get('source') || (customApi?'custom':'heimuer');
     
     try {
         if (url.pathname === '/api/search') {

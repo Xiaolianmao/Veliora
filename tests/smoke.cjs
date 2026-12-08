@@ -49,3 +49,8 @@ assert.match(tv,/function canFocus\(el\)/);assert.match(tv,/if\(!?e\.repeat|if \
 assert.doesNotMatch(tv,/\.slice\(0,10\)/);assert.doesNotMatch(fs.readFileSync('mobile-config.html','utf8'),/function limit\(/);assert.doesNotMatch(fs.readFileSync('android/app/src/main/java/org/veliora/television/LocalConfigServer.kt','utf8'),/sources\.length\(\) > 60|liveCount > 10/);console.log('PASS: no fixed source count caps');
 
 assert.match(tv,/function goBack\(\) \{\s*confirmExit\(\)/);assert.match(html,/guangyu-wordmark\.svg/);console.log("PASS: direct exit confirmation and brand wordmark");
+
+assert.doesNotMatch(fs.readFileSync('js/api.js','utf8'),/CUSTOM_API_CONFIG\.maxSources/);
+assert.match(tv,/Date\.now\(\)-liveUpdatedAt<900000/);
+assert.match(fs.readFileSync('android/app/build.gradle.kts','utf8'),/signingConfig = signingConfigs\.getByName\("release"\)/);
+console.log('PASS: permanent signing policy, unlimited sources and live cache expiry');
