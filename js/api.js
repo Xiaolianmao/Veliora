@@ -86,7 +86,7 @@ async function handleApiRequest(url) {
         // 详情处理
         if (url.pathname === '/api/detail') {
             const id = url.searchParams.get('id');
-            const sourceCode = url.searchParams.get('source') || 'heimuer'; // 获取源代码
+            const sourceCode = url.searchParams.get('source') || (customApi?'custom':'heimuer'); // 获取源代码
             
             if (!id) {
                 throw new Error('缺少视频ID参数');
@@ -121,8 +121,8 @@ async function handleApiRequest(url) {
             }
             
             const detailUrl = customApi
-                ? `${customApi}${API_CONFIG.detail.path}${id}`
-                : `${API_SITES[sourceCode].api}${API_CONFIG.detail.path}${id}`;
+                ? sourceQuery(customApi,API_CONFIG.detail.path+encodeURIComponent(id))
+                : sourceQuery(API_SITES[sourceCode].api,API_CONFIG.detail.path+encodeURIComponent(id));
             
             // 添加超时处理
             const controller = new AbortController();
@@ -158,9 +158,10 @@ async function handleApiRequest(url) {
 
                     // 从单条线路中提取集数URL
                     const extractEpisodes = (source) => source.split('#').map(ep => {
-                        const parts = ep.split('$');
-                        // 返回URL部分(通常是第二部分，如果有的话)
-                        return parts.length > 1 ? parts[1] : '';
+                        const value=ep.trim();
+                        if(value.startsWith('https://')||value.startsWith('http://'))return value;
+                        const separator=value.indexOf('$');
+                        return separator>=0?value.slice(separator+1).trim():'';
                     }).filter(url => url && (url.startsWith('http://') || url.startsWith('https://')));
 
                     // 优先选择含 m3u8 直链的线路（部分源把网页播放器放第一条、m3u8放后面），
