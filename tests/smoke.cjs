@@ -62,3 +62,6 @@ assert.match(fs.readFileSync('js/api.js','utf8'),/function sourceQuery/);
 assert.match(fs.readFileSync('js/search.js','utf8'),/finally \{ clearTimeout\(pageTimeoutId\); \}/);
 
 assert.match(fs.readFileSync('js/api.js','utf8'),/function sourceTimeoutSignal/);
+
+assert.match(tv,/publishedRevision===revision/);
+assert.match(tv,/revision\+\+/);

@@ -2596,10 +2596,15 @@
         let saved={};try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')||{};}catch(e){}
         const perSource=new Map();
         for(const s of sources){const hit=saved[s.url];if(hit&&Array.isArray(hit.items)&&Date.now()-hit.time<604800000)perSource.set(s.url,hit.items);}
-        let completed=0, publishTimer=null;
+        let completed=0, publishTimer=null, publishedRevision=-1, revision=0;
         const publish=()=>{
             clearTimeout(publishTimer);publishTimer=null;
             if(generation!==liveGeneration)return;
+            if(publishedRevision===revision){
+                if(state.view==='live'&&completed===sources.length)document.getElementById('liveStatus').textContent=liveCache.length?'共 '+liveCache.filter(c=>liveGroup==='全部'||c.category===liveGroup).length+' 个频道':'暂无频道，请检测直播源。';
+                return;
+            }
+            publishedRevision=revision;
             const grouped=new Map();
             for(const list of perSource.values())for(const c of list){
                 if(!c||typeof c.name!=='string'||typeof c.url!=='string')continue;
@@ -2626,10 +2631,10 @@
             if(!force&&hit&&Array.isArray(hit.items)&&Date.now()-hit.time<900000){completed++;schedulePublish();return;}
             let items=[];try{items=parseLiveList(await fetchProxyText(s.url,8000));}catch(e){}
             if(generation!==liveGeneration)return;
-            if(items.length){perSource.set(s.url,items);saved[s.url]={time:Date.now(),items};}
+            if(items.length){perSource.set(s.url,items);saved[s.url]={time:Date.now(),items};revision++;}
             completed++;schedulePublish();
         });
-        if(generation!==liveGeneration)return;
+        if(generation!==liveGeneration){clearTimeout(publishTimer);return;}
         publish();liveBusy=false;liveUpdatedAt=Date.now();
         try{const active=Object.fromEntries(sources.filter(s=>saved[s.url]).map(s=>[s.url,saved[s.url]]));const serialized=JSON.stringify(active);if(serialized.length<1800000)localStorage.setItem(storageKey,serialized);}catch(e){}
         if(liveCache.length)enrichLiveLogos(liveCache,generation);
