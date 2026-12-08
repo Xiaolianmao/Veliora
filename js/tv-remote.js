@@ -2070,7 +2070,7 @@
         renderSrcChips();
         renderCustomChips();
         renderLiveSourceChips();
-        const lan=document.getElementById("lanSourceChips");lan.textContent="";lan.appendChild(chipBtn("局域网配置",openPhoneConfiguration,null,"upload"));
+        const lan=document.getElementById("lanSourceChips");lan.textContent="";lan.appendChild(chipBtn("检测源",checkVodSources,null,"check"));lan.appendChild(chipBtn("局域网配置",openPhoneConfiguration,null,"upload"));
         renderToggleChips();
         renderDataChips();
     }
@@ -2148,18 +2148,18 @@
     };
 
     async function checkVodSources(){
-        const entries=getCustomAPIs();
-        if(!entries.length){toast('暂无点播源');return;}
+        const entries=getCustomAPIs().map(s=>({...s,kind:'vod'})).concat((store.get('liveSources',[])||[]).map(s=>({...s,kind:'live'})));
+        if(!entries.length){toast('暂无自定义源');return;}
         const results=[];
-        const task=optGate.open('<div>点播接口检测</div><div id="sourceHealth" style="max-height:50vh;overflow:auto;font-size:1.1vw;text-align:left;margin-top:2vh">正在检测…</div>',[{text:'关闭',value:true}]);
-        boundedMap(entries,4,async(s)=>{
-            let status='不可用或超时';
-            try{const url=new URL(s.url);url.searchParams.set('ac','videolist');url.searchParams.set('pg','1');const raw=await fetchProxyText(url.toString(),6000);const data=JSON.parse(raw);if(Array.isArray(data.list))status=data.list.length?'接口可用':'接口可达但无内容';}catch(e){}
-            results.push(esc(s.name)+'：'+status);
+        const task=optGate.open('<div>全部自定义源检测</div><div id="sourceHealth" style="max-height:50vh;overflow:auto;font-size:1.1vw;text-align:left;margin-top:2vh">正在检测…</div>',[{text:'关闭',value:true}]);
+        boundedMap(entries,3,async(s)=>{
+            let status='连接失败或超时';
+            try{const url=new URL(s.url);if(s.kind==='vod'){url.searchParams.set('ac','videolist');url.searchParams.set('pg','1');}const raw=await fetchProxyText(url.toString(),8000);status='已连接，格式错误';if(s.kind==='live'){if(parseLiveList(raw).length)status='列表可用';}else{const data=JSON.parse(raw);if(Array.isArray(data.list))status=data.list.length?'接口可用':'接口可达但无内容';}}catch(e){}
+            results.push(esc(s.name)+' · '+(s.kind==='live'?'直播':'点播')+'：'+status);
             const el=document.getElementById('sourceHealth');if(el)el.innerHTML=results.join('<br>');
         });
         await task;
-        if(state.view==='settings')setFocus([...document.querySelectorAll('#customChips .chip')].find(x=>x.textContent.includes('检测点播源')),false);
+        if(state.view==='settings')setFocus(document.querySelector('#lanSourceChips .chip'),false);
     }
     let customDelMode = false;
     function renderCustomChips() {
@@ -2183,8 +2183,8 @@
                 customDelMode ? 'close' : (sel.has(key) ? 'check' : null)));
         });
 
-        box.appendChild(chipBtn('添加点播源', addCustomSource));
-        box.appendChild(chipBtn('检测点播源', checkVodSources, null, 'check'));
+
+
         if (customs.length) {
             box.appendChild(chipBtn(customDelMode ? '完成' : '删除源', () => {
                 customDelMode = !customDelMode;
@@ -2213,12 +2213,7 @@
                 store.set('liveSources',list);liveCache=null;renderLiveSourceChips();setFocus(box.querySelector('.chip'));
             },s.enabled===false?'':'on',s.enabled===false?null:'check'));
         });
-        box.appendChild(chipBtn('添加直播源',async()=>{
-            if(list.length>=10){toast('最多支持 10 个直播源');return;}
-            const name=await promptGate.open('直播源名称');if(!name)return;
-            const url=await promptGate.open('直播列表地址',{charset:'url'});if(!url||!/^https?:\/\//i.test(url)){toast('请输入有效地址');return;}
-            list.push({name,url,enabled:true});store.set('liveSources',list);liveCache=null;renderLiveSourceChips();setFocus(box.querySelector('.chip'));
-        }));
+        if(!list.length){const hint=document.createElement('span');hint.className='chips-label';hint.textContent='暂无直播源';box.appendChild(hint);}
     }
 
     async function addCustomSource() {
@@ -2311,12 +2306,7 @@
             renderSearchHistoryChips();
             toast('搜索历史已清空');
         }, 'warn', 'del'));
-        box.appendChild(chipBtn('导出配置', exportConfig, null, 'download'));
-        box.appendChild(chipBtn('从 URL 导入配置', importConfigFromUrl, null, 'upload'));
-        box.appendChild(chipBtn('导入配置文件', () => {
-            const input = document.getElementById('importFileInput');
-            if (input) input.click();
-        }, null, 'upload'));
+
     }
 
     // ---------- 配置导入 / 导出（格式与上游 app.js 完全兼容） ----------
@@ -2564,7 +2554,7 @@
             if (!line) continue;
             if (line.startsWith('#EXTINF:')) {
                 const at = line.lastIndexOf(',');
-                pending = {name: at >= 0 ? line.slice(at+1).trim() : '', group: (line.match(/group-title="([^"]*)"/i)||[])[1] || '', logo: (line.match(/tvg-logo="([^"]*)"/i)||[])[1] || ''};
+                pending = {name: at >= 0 ? line.slice(at+1).trim() : '', group: (line.match(/group-title="([^"]*)"/i)||[])[1] || '', logo: (line.match(/tvg-logo="([^"]*)"/i)||[])[1] || '', id: (line.match(/tvg-id="([^"]*)"/i)||[])[1] || ''};
             } else if (/^https?:\/\//i.test(line) && pending) {
                 if (pending.name) channels.push({...pending,url:line});
                 pending = null;
@@ -2576,11 +2566,13 @@
         return channels;
     }
     function liveCategory(c) {
-        const name=c.name||'', group=c.group||'';
+        const name=c.name||'', group=c.group||'', id=c.id||'';
         if(/CCTV|央视|中央电视|中央台|CGTN/i.test(name))return '央视';
-        if(/海外|国际频道|港澳台|香港|澳门|台湾|国外|欧美|日韩|foreign|international|BBC|CNN|FOX NEWS|AL JAZEERA|NHK|DW NEWS/i.test(name+' '+group))return '海外';
-        if(/卫视/.test(name+' '+group))return '卫视';
-        if(/央视|中央电视/i.test(group))return '央视';
+        if(/海外|国际频道|港澳台|香港|澳门|台湾|国外|欧美|日韩|东南亚|美国|英国|法国|德国|日本|韩国|新加坡|马来西亚|菲律宾|foreign|international|BBC|CNN|FOX|AL JAZEERA|NHK|DW NEWS|TVB|HBO|ABC NEWS|CBS|NBC|SKY NEWS|ESPN|KBS|SBS|MBC|RTÉ|France 24/i.test(name+' '+group)||/\.(us|uk|gb|hk|tw|mo|jp|kr|sg|my|ph|fr|de|au|ca)$/i.test(id))return '海外';
+        if(/卫视/.test(name))return '卫视';
+        if(/地方|省台|市台|县台|地市|北京|天津|上海|重庆|河北|河南|山东|山西|陕西|甘肃|青海|宁夏|新疆|西藏|内蒙古|辽宁|吉林|黑龙江|江苏|浙江|安徽|福建|江西|湖北|湖南|广东|广西|海南|四川|贵州|云南|厦门|深圳|广州|杭州|南京|福州|成都|青岛|苏州|宁波|泉州|温州|济南|武汉|长沙|综合频道|公共频道|都市频道|民生频道/.test(name+' '+group))return '地方台';
+        if(/卫视/.test(group))return '卫视';
+        if(/央视|中央电视/.test(group))return '央视';
         return '其他';
     }
     function renderLiveChannels() {
@@ -2613,9 +2605,9 @@
     async function renderLive(force=false) {
         const filters=document.getElementById('liveFilters');
         filters.textContent='';
-        ['全部','央视','卫视','海外','其他'].forEach(g=>filters.appendChild(chipBtn(g,()=>{liveGroup=g;liveLimit=100;renderLive();setFocus([...filters.children].find(x=>x.textContent===g),false);},g===liveGroup?'on':'')));
+        ['全部','央视','卫视','地方台','海外','其他'].forEach(g=>filters.appendChild(chipBtn(g,()=>{liveGroup=g;liveLimit=100;renderLive();setFocus([...filters.children].find(x=>x.textContent===g),false);},g===liveGroup?'on':'')));
         filters.appendChild(chipBtn('刷新',()=>{renderLive(true);setFocus([...filters.children].find(x=>x.textContent.includes('刷新')),false);},null,'check'));
-        filters.appendChild(chipBtn('局域网配置',openPhoneConfiguration,null,'upload'));
+
         if(liveCache&&!force){renderLiveChannels();return;}
         if(liveBusy&&!force)return;
         liveBusy=true;
@@ -2634,7 +2626,7 @@
             if(!grouped.has(key))grouped.set(key,{name,category:liveCategory(c),logo:c.logo||'',urls:[]});
             const group=grouped.get(key);if(!group.logo&&c.logo)group.logo=c.logo;if(!group.urls.includes(c.url))group.urls.push(c.url);
         });
-        liveCache=[...grouped.values()].sort((a,b)=>({央视:0,卫视:1,海外:2,其他:3}[a.category]-{央视:0,卫视:1,海外:2,其他:3}[b.category])||a.name.localeCompare(b.name,'zh',{numeric:true}));
+        liveCache=[...grouped.values()].sort((a,b)=>({央视:0,卫视:1,地方台:2,海外:3,其他:4}[a.category]-{央视:0,卫视:1,地方台:2,海外:3,其他:4}[b.category])||a.name.localeCompare(b.name,'zh',{numeric:true}));
         if(state.view==='live')renderLiveChannels();
     }
     async function showMovieInfo(item) {

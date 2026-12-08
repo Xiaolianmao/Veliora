@@ -65,7 +65,7 @@ footer{text-align:center;color:#686868;font-size:12px;padding:26px 10px 0}
 (function(){
 "use strict";
 var secret="__PAIRING_TOKEN__";
-var sources=[],kind='vod',loaded=false;
+var sources=[],kind='vod',loaded=false;var drafts={vod:'',live:''};
 function limit(){return kind==='live'?10:50;}
 function visible(){return sources.filter(s=>s.kind===kind);}
 var nodes=document.getElementById("sources");
@@ -117,8 +117,9 @@ add.addEventListener("click",function(){
  render();
  var last=nodes.lastElementChild;if(last){var input=last.querySelector("input");if(input)input.focus();}
 });
-document.getElementById("vodTab").onclick=function(){kind="vod";render();};
-document.getElementById("liveTab").onclick=function(){kind="live";render();};
+function switchKind(next){var batch=document.getElementById("batch");drafts[kind]=batch.value;kind=next;batch.value=drafts[kind];render();}
+document.getElementById("vodTab").onclick=function(){switchKind("vod");};
+document.getElementById("liveTab").onclick=function(){switchKind("live");};
 document.getElementById("batchAdd").onclick=function(){if(!loaded)return;var n=0;document.getElementById("batch").value.split(/\r?\n/).forEach(function(line){line=line.trim();var match=line.match(/https?:\/\/\S+/i);if(!match||visible().length>=limit())return;var url=match[0].replace(/\/$/,"");if(sources.some(s=>s.kind===kind&&s.url===url))return;var parsed;try{parsed=new URL(url);}catch(e){return;}if(!parsed.hostname)return;var name=line.slice(0,match.index).replace(/[,，\s]+$/,"").trim()||parsed.hostname;sources.push({name:name.slice(0,45),url:url,enabled:true,isAdult:false,kind:kind});n++;});render();notify("新增 "+n+" 条片源");};
 save.addEventListener("click",function(){if(!loaded)return;
  for(var i=0;i<sources.length;i++){
