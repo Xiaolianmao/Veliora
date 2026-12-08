@@ -472,26 +472,22 @@ async function fetchDoubanData(url) {
         
         return await response.json();
     } catch (err) {
+        clearTimeout(timeoutId);
         console.error("豆瓣 API 请求失败（直接代理）：", err);
         
         // 失败后尝试备用方法：作为备选
         const fallbackUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
         
         try {
-            const fallbackResponse = await fetch(fallbackUrl);
-            
-            if (!fallbackResponse.ok) {
-                throw new Error(`备用API请求失败! 状态: ${fallbackResponse.status}`);
-            }
-            
-            const data = await fallbackResponse.json();
-            
-            // 解析原始内容
-            if (data && data.contents) {
-                return JSON.parse(data.contents);
-            } else {
-                throw new Error("无法获取有效数据");
-            }
+            const fallbackController=new AbortController();
+            const fallbackTimer=setTimeout(()=>fallbackController.abort(),5000);
+            let fallbackResponse;
+            try { fallbackResponse=await fetch(fallbackUrl,{signal:fallbackController.signal});
+            if (!fallbackResponse.ok) throw new Error('备用接口请求失败');
+            const data=await fallbackResponse.json();
+            if(data&&data.contents)return JSON.parse(data.contents);
+            throw new Error('无法获取有效数据');
+            } finally {clearTimeout(fallbackTimer);}
         } catch (fallbackErr) {
             console.error("豆瓣 API 备用请求也失败：", fallbackErr);
             throw fallbackErr; // 向上抛出错误，让调用者处理

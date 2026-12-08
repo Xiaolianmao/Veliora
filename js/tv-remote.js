@@ -2000,10 +2000,13 @@
     // 防累计卡顿：按 id 去重、数量硬上限、CSS content-visibility 跳过屏外渲染。
     const DISC_MAX_ITEMS = 240;
 
+    const discoverCache=new Map();
     async function loadDiscover(append) {
         const d = state.discover;
         const box = document.getElementById('discResults');
-        if (d.loading) {if(!append)d.pendingReload=true;return;}
+        if (d.loading && append) return;
+        const requestId=d.requestId=(d.requestId||0)+1;
+        const active=()=>d.requestId===requestId;
         d.loading = true;
         d.pendingReload=false;
         // append 时不亮遮罩（滚到底自动续加载），也就无从取消
@@ -2013,7 +2016,7 @@
             d.done = false;
             d.seen = new Set();
             document.getElementById('viewDiscover').scrollTop = 0;   // 新筛选从头看
-            gen = beginLoading('加载豆瓣推荐…');
+            box.innerHTML='<div style="grid-column:1/-1;color:var(--text-dim);padding:2vw" role="status">正在加载推荐…</div>';
         }
         try {
             const tagsParam = [d.form, ...d.tags].join(',');
@@ -2023,9 +2026,11 @@
                 (d.genre ? `&genres=${encodeURIComponent(d.genre)}` : '') +
                 (d.country ? `&countries=${encodeURIComponent(d.country)}` : '') +
                 `&start=${d.pageStart}`;
-            const data = await fetchDoubanData(url);
+            const cached=discoverCache.get(url);
+            const data=cached&&Date.now()-cached.time<300000?cached.data:await fetchDoubanData(url);
+            if(!cached||data!==cached.data){if(discoverCache.size>=40)discoverCache.delete(discoverCache.keys().next().value);discoverCache.set(url,{data,time:Date.now()});}
             // 已取消：结果直接丢弃，原来的网格内容保持不动
-            if (d.pendingReload || (gen !== null && loadingCancelled(gen))) return;
+            if (!active()) return;
             // 去重（豆瓣分页偶有条目重叠）
             const subs = ((data && data.data) || []).filter(it => {
                 const key = it.id || it.title;
@@ -2048,13 +2053,12 @@
                 toast(`已加载 ${box.children.length} 条，建议用筛选缩小范围`);
             }
         } catch (e) {
+            if(!active())return;
             if (!append) {
                 box.innerHTML = `<div style="grid-column:1/-1;color:var(--text-dim);padding:2vw">加载失败（网络/代理问题），换个条件或稍后再试</div>`;
             } else toast('加载更多失败，稍后再试');
         } finally {
-            d.loading = false;
-            if (!append) hideLoading();
-            if(d.pendingReload){d.pendingReload=false;loadDiscover(false);}
+            if(active())d.loading=false;
         }
     }
 
