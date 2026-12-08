@@ -32,6 +32,9 @@
 (function(){
 "use strict";
 var secret="__PAIRING_TOKEN__";
+var webMode=new URLSearchParams(location.search).get("mode")==="web" && !window.AndroidTV;
+function readLocal(k){try{return JSON.parse(localStorage.getItem(k))||[];}catch(e){return [];}}
+if(webMode){document.querySelector(".tag").textContent="网页片源管理";document.querySelector(".hero p").textContent="统一管理点播接口与直播列表，保存到当前浏览器。";document.querySelector(".tip").textContent="点播支持苹果 CMS V10 接口，直播支持 M3U 频道列表。请添加你有权使用的资源。配置仅保存在当前浏览器。";document.querySelector("footer").textContent="光屿 · 浏览器本地配置";var back=document.createElement("a");back.href="index.html";back.textContent="返回光屿";back.style.color="#fff";document.querySelector("header").appendChild(back);document.getElementById("save").textContent="保存片源";}
 var sources=[],kind='vod',loaded=false;var drafts={vod:'',live:''};
 function limit(){return kind==='live'?10:50;}
 function visible(){return sources.filter(s=>s.kind===kind);}
@@ -75,6 +78,7 @@ function render(){
  });
 }
 function api(method,data){
+ if(webMode)return Promise.resolve().then(function(){if(method==="GET")return {sources:readLocal("customAPIs"),selected:readLocal("selectedAPIs"),liveSources:readLocal("liveSources")};var vod=data.sources.filter(s=>s.kind==="vod");var live=data.sources.filter(s=>s.kind==="live");var selected=readLocal("selectedAPIs").filter(k=>typeof k==="string"&&!k.startsWith("custom_"));vod.forEach((s,i)=>{if(s.enabled!==false)selected.push("custom_"+i);});localStorage.setItem("customAPIs",JSON.stringify(vod.map(s=>({name:s.name,url:s.url,isAdult:!!s.isAdult}))));localStorage.setItem("liveSources",JSON.stringify(live.map(s=>({name:s.name,url:s.url,enabled:s.enabled!==false}))));localStorage.setItem("selectedAPIs",JSON.stringify(selected));return {};});
  return fetch("/api/sources",{method:method,headers:{"X-Veliora-Key":secret,"Content-Type":"application/json"},body:data?JSON.stringify(data):undefined,cache:"no-store"})
  .then(function(r){return r.json().then(function(body){if(!r.ok)throw Error(body.error||"连接失败");return body;});});
 }
@@ -97,16 +101,16 @@ save.addEventListener("click",function(){if(!loaded)return;
  var seen=new Set();sources=sources.filter(function(s){s.url=s.url.trim().replace(/\/+$/,"");s.name=s.name.trim();var k=s.kind+"|"+s.url;if(seen.has(k))return false;seen.add(k);return true;});render();
  save.disabled=true;save.textContent="正在同步…";
  api("POST",{sources:sources}).then(function(){
-  status("电视已连接 · 更改已保存",true);notify("保存成功，电视片源已更新");
- }).catch(function(e){status("连接异常，请在电视打开 光屿",false);notify(e.message,true);})
- .finally(function(){save.disabled=false;save.textContent="保存并同步到电视";});
+  status(webMode?"本地配置 · 更改已保存":"电视已连接 · 更改已保存",true);notify(webMode?"保存成功，返回光屿即可使用":"保存成功，电视片源已更新");
+ }).catch(function(e){status(webMode?"本地保存失败":"连接异常，请在电视打开 光屿",false);notify(e.message,true);})
+ .finally(function(){save.disabled=false;save.textContent=webMode?"保存片源":"保存并同步到电视";});
 });
 api("GET").then(function(v){
  var active=Array.isArray(v.selected)?v.selected:[];
  sources=(Array.isArray(v.sources)?v.sources:[]).map(function(s,i){
   return {name:s.name||"",url:s.url||"",isAdult:!!s.isAdult,enabled:active.indexOf("custom_"+i)>=0,kind:"vod"};
  });
- sources=sources.concat((Array.isArray(v.liveSources)?v.liveSources:[]).map(s=>({...s,kind:"live"})));loaded=true;render();status("电视已连接 · 可以编辑",true);
+ sources=sources.concat((Array.isArray(v.liveSources)?v.liveSources:[]).map(s=>({...s,kind:"live"})));loaded=true;render();status(webMode?"浏览器本地配置 · 可以编辑":"电视已连接 · 可以编辑",true);
 }).catch(function(e){status("连接失败",false);nodes.textContent="读取失败："+e.message;notify(e.message,true);});
 })();
 </script>

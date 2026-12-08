@@ -2027,7 +2027,7 @@
         renderSrcChips();
         renderCustomChips();
         renderLiveSourceChips();
-        const lan=document.getElementById("lanSourceChips");lan.textContent="";lan.appendChild(chipBtn("检测源",checkVodSources,null,"check"));lan.appendChild(chipBtn("局域网配置",openPhoneConfiguration,null,"upload"));
+        const lan=document.getElementById("lanSourceChips");lan.textContent="";lan.appendChild(chipBtn("检测源",checkVodSources,null,"check"));lan.appendChild(chipBtn(window.AndroidTV&&window.AndroidTV.phoneConfigInfo?"局域网配置":"片源管理",openPhoneConfiguration,null,"upload"));
         renderToggleChips();
         renderDataChips();
     }
@@ -2077,7 +2077,7 @@
     // 与电视同局域网的手机可扫码管理片源；数据直接同步本机 localStorage。
     async function openPhoneConfiguration() {
         if (!window.AndroidTV || !window.AndroidTV.phoneConfigInfo) {
-            toast('请在安卓电视安装版中使用局域网配置');
+            location.href=new URL('mobile-config.html?mode=web',location.href).href;
             return;
         }
         let info;
