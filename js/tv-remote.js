@@ -392,7 +392,7 @@
             if (state.homeStale) { state.homeStale = false; loadHome(); }
         }
         else if (name === 'discover') renderDiscover();
-        else if (name === 'search') renderSearchHistoryChips();
+        else if (name === 'search') { if(!document.getElementById('keyboard').children.length){buildKeyboard();renderQuery();} renderSearchHistoryChips(); }
         else if (name === 'settings') renderSettings();
         else if (name === 'history') renderHistoryView();
         else if (name === 'live') renderLive();
@@ -514,48 +514,50 @@
         { title: '综艺', type: 'tv', tag: '综艺' },
     ];
 
+    let homeLoadGeneration=0;
+    const HOME_CACHE_KEY='homeRecommendationsV2';
+    const yieldHomeFrame=()=>new Promise(resolve=>setTimeout(resolve,32));
     async function loadHome() {
-        const rowsEl = document.getElementById('rows');
-        rowsEl.innerHTML = '';
-        let heroSet = false;
-
-        // 豆瓣推荐可在设置中关闭（doubanEnabled，与上游同键）
-        if (localStorage.getItem('doubanEnabled') === 'false') {
-            rowsEl.innerHTML = `<div style="padding:4vw;color:var(--text-dim);font-size:1.3vw">
-                豆瓣推荐已在「设置」中关闭。使用顶部「搜索」查找影片，时钟图标查看观看历史。</div>`;
-            setFocus(document.getElementById('heroPlay'));
-            return;
+        const generation=++homeLoadGeneration;
+        const rowsEl=document.getElementById('rows');
+        rowsEl.textContent='';
+        if(localStorage.getItem('doubanEnabled')==='false'){
+            rowsEl.textContent='豆瓣推荐已在设置中关闭，可使用搜索查找影片。';return;
         }
-
-        for (const cfg of HOME_ROWS) {
-            const row = document.createElement('div');
-            row.className = 'tv-row';
-            row.innerHTML = `<h3 class="tv-row-title">${cfg.title}</h3>
-                <div class="tv-row-track" data-tx="0"></div>`;
+        let cache={};try{cache=JSON.parse(localStorage.getItem(HOME_CACHE_KEY)||'{}')||{};}catch(e){}
+        let heroSet=false;
+        const valid=()=>generation===homeLoadGeneration&&localStorage.getItem('doubanEnabled')!=='false';
+        const draw=async(cfg,subs)=>{
+            if(!valid()||!subs.length)return;
+            const row=document.createElement('div');row.className='tv-row';
+            row.innerHTML='<h3 class="tv-row-title">'+esc(cfg.title)+'</h3><div class="tv-row-track" data-tx="0"></div>';
+            const track=row.querySelector('.tv-row-track');
             rowsEl.appendChild(row);
-            const track = row.querySelector('.tv-row-track');
-
-            try {
-                const url = `https://movie.douban.com/j/search_subjects?type=${cfg.type}&tag=${encodeURIComponent(cfg.tag)}&sort=recommend&page_limit=14&page_start=0`;
-                const data = await fetchDoubanData(url);
-                const subs = (data && data.subjects) || [];
-                if (!subs.length) { row.remove(); continue; }
-
-                subs.forEach(item => track.appendChild(makeCard(item)));
-
-                if (!heroSet && subs[0]) { setHero(subs[0]); heroSet = true; }
-            } catch (err) {
-                console.warn('豆瓣行加载失败:', cfg.title, err);
-                row.remove();
+            if(!heroSet){setHero(subs[0]);heroSet=true;}
+            for(let i=0;i<subs.length;i+=4){
+                if(!valid())return;
+                const frag=document.createDocumentFragment();
+                subs.slice(i,i+4).forEach(item=>frag.appendChild(makeCard(item)));
+                track.appendChild(frag);await yieldHomeFrame();
             }
+        };
+        // Render cached rows first; refresh expired rows on next home visit instead of replacing focused cards.
+        for(const cfg of HOME_ROWS){
+            if(!valid())return;
+            const k=cfg.type+'|'+cfg.tag, hit=cache[k];
+            if(hit&&Array.isArray(hit.items)&&hit.items.length&&Date.now()-hit.time<86400000){await draw(cfg,hit.items);continue;}
+            try{
+                const url='https://movie.douban.com/j/search_subjects?type='+cfg.type+'&tag='+encodeURIComponent(cfg.tag)+'&sort=recommend&page_limit=14&page_start=0';
+                const data=await fetchDoubanData(url);
+                if(!valid())return;
+                const subs=(data&&data.subjects)||[];
+                if(subs.length){cache[k]={time:Date.now(),items:subs.slice(0,14).map(x=>({id:x.id,title:x.title,cover:x.cover,rate:x.rate}))};await draw(cfg,subs.slice(0,14));}
+                else if(hit&&Array.isArray(hit.items))await draw(cfg,hit.items);
+            }catch(e){if(hit&&Array.isArray(hit.items))await draw(cfg,hit.items);}
         }
-
-        if (!rowsEl.children.length) {
-            rowsEl.innerHTML = `<div style="padding:4vw;color:var(--text-dim);font-size:1.3vw">
-                无法加载豆瓣推荐（可能是网络/代理问题）。<br>你仍可使用顶部「搜索」直接查找影片。</div>`;
-        }
-        // 首次焦点
-        if (state.view === 'home' && (!current || !current.isConnected || current.id === 'heroPlay')) setFocus(document.querySelector('#rows .tv-tile') || document.getElementById('heroPlay'));
+        if(!valid())return;
+        try{localStorage.setItem(HOME_CACHE_KEY,JSON.stringify(cache));}catch(e){}
+        if(!rowsEl.children.length)rowsEl.textContent='无法加载豆瓣推荐，仍可使用搜索查找影片。';
     }
 
     // 豆瓣接口默认给 s_ratio_poster 小图；升级到 l_ratio_poster 大图（非豆瓣 URL 原样返回）
@@ -594,7 +596,7 @@
         const safeTitle = esc(item.title || '');
         tile.innerHTML = `
             <div class="thumb">
-                <img src="${proxyImg(item.cover)}" loading="lazy"
+                <img src="${proxyImg(item.cover)}" loading="lazy" decoding="async"
                      onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';this.parentElement.classList.add('noimg');">
                 <div class="fallback" style="display:none">${safeTitle}</div>
                 ${item.rate ? `<div class="badge">★ ${esc(String(item.rate))}</div>` : ''}
@@ -2686,7 +2688,7 @@
     }
 
     function boot() {
-        loadHome();
+        requestAnimationFrame(()=>setTimeout(()=>loadHome(),32));
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
@@ -2694,8 +2696,6 @@
         tickClock();
         setInterval(tickClock, 30000);
         bindNav();
-        buildKeyboard();
-        renderQuery();
         bindImportFile();
         const orderBtn = document.getElementById('btnEpOrder');
         if (orderBtn) orderBtn.onclick = toggleEpisodeOrder;
