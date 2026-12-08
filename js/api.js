@@ -359,14 +359,12 @@ async function handleAggregatedSearch(searchQuery) {
             const apiUrl = `${API_SITES[source].api}${API_CONFIG.search.path}${encodeURIComponent(searchQuery)}`;
             
             // 使用Promise.race添加超时处理
-            const timeoutPromise = new Promise((_, reject) => 
-                setTimeout(() => reject(new Error(`${source}源搜索超时`)), 8000)
-            );
+            
             
             // 添加鉴权参数到代理URL
             const fetchPromise = fetchSourceResponse(apiUrl, API_CONFIG.search.headers, AbortSignal.timeout(8000));
             
-            const response = await Promise.race([fetchPromise, timeoutPromise]);
+            const response = await fetchPromise;
             
             if (!response.ok) {
                 throw new Error(`${source}源请求失败: ${response.status}`);
@@ -467,14 +465,12 @@ async function handleMultipleCustomSearch(searchQuery, customApiUrls) {
             const fullUrl = `${apiUrl}${API_CONFIG.search.path}${encodeURIComponent(searchQuery)}`;
             
             // 使用Promise.race添加超时处理
-            const timeoutPromise = new Promise((_, reject) => 
-                setTimeout(() => reject(new Error(`自定义API ${index+1} 搜索超时`)), 8000)
-            );
+            
             
             // 添加鉴权参数到代理URL
             const fetchPromise = fetchSourceResponse(fullUrl, API_CONFIG.search.headers, AbortSignal.timeout(8000));
             
-            const response = await Promise.race([fetchPromise, timeoutPromise]);
+            const response = await fetchPromise;
             
             if (!response.ok) {
                 throw new Error(`自定义API ${index+1} 请求失败: ${response.status}`);

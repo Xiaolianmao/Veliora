@@ -54,3 +54,6 @@ assert.doesNotMatch(fs.readFileSync('js/api.js','utf8'),/CUSTOM_API_CONFIG\.maxS
 assert.match(tv,/Date\.now\(\)-liveUpdatedAt<900000/);
 assert.match(fs.readFileSync('android/app/build.gradle.kts','utf8'),/signingConfig = signingConfigs\.getByName\("release"\)/);
 console.log('PASS: permanent signing policy, unlimited sources and live cache expiry');
+
+assert.match(tv,/map\(\(c,index\)=>\(\{c,index\}\)\)/);
+assert.match(tv,/failures===sources.length/);

@@ -1274,7 +1274,9 @@
     async function searchAll(query) {
         const sources = getSources();
         if (!sources.length) throw new Error('没有可用采集源，请到「设置」中选择');
-        const results = await boundedMap(sources, 4, src=>searchByAPIAndKeyWord(src,query).catch(()=>[]));
+        let failures=0;
+        const results = await boundedMap(sources, 4, src=>searchByAPIAndKeyWord(src,query,true).catch(()=>{failures++;return [];}));
+        if(failures===sources.length)throw new Error('所有片源连接失败，请在设置中检测源');
         let all = applyYellowFilter(results.flat());
         // 与上游一致：按片名、来源排序，方便同名结果聚在一起
         all.sort((a, b) =>
@@ -2552,11 +2554,11 @@
     function renderLiveChannels() {
         const box = document.getElementById('liveChannels');
         box.textContent = '';
-        const channels = (liveCache || []).filter(c=>liveGroup==='全部'||c.category===liveGroup);
+        const channels = (liveCache || []).map((c,index)=>({c,index})).filter(({c})=>liveGroup==='全部'||c.category===liveGroup);
         const fragment = document.createDocumentFragment();
-        channels.slice(0,liveLimit).forEach(c=>{
+        channels.slice(0,liveLimit).forEach(({c,index})=>{
             const b = document.createElement('button');
-            b.className = 'live-channel focusable';b.dataset.liveIndex=String(liveCache.indexOf(c));
+            b.className = 'live-channel focusable';b.dataset.liveIndex=String(index);
             const cover=document.createElement('div');cover.className='live-cover';
             const fallback=document.createElement('div');fallback.className='live-fallback';fallback.textContent=c.name;cover.appendChild(fallback);
             attachLiveLogo(cover,c,fallback);
@@ -2622,7 +2624,7 @@
             if(generation!==liveGeneration)return;
             const hit=saved[s.url];
             if(!force&&hit&&Array.isArray(hit.items)&&Date.now()-hit.time<900000){completed++;schedulePublish();return;}
-            const items=parseLiveList(await fetchProxyText(s.url,8000));
+            let items=[];try{items=parseLiveList(await fetchProxyText(s.url,8000));}catch(e){}
             if(generation!==liveGeneration)return;
             if(items.length){perSource.set(s.url,items);saved[s.url]={time:Date.now(),items};}
             completed++;schedulePublish();
