@@ -2620,6 +2620,7 @@
         filters.textContent='';
         ['全部','央视','卫视','地方台','海外','其他'].forEach(g=>filters.appendChild(chipBtn(g,()=>{liveGroup=g;liveLimit=32;renderLive();setFocus([...filters.children].find(x=>x.textContent===g),false);},g===liveGroup?'on':'')));
         filters.appendChild(chipBtn('刷新',()=>{renderLive(true);setFocus([...filters.children].find(x=>x.textContent.includes('刷新')),false);},null,'check'));
+        filters.querySelectorAll('.chip').forEach(el=>{el.setAttribute('role','button');el.setAttribute('aria-pressed',String(el.classList.contains('on')));});
 
         const rawSources=store.get('liveSources',[]);
         const sources=Array.isArray(rawSources)?rawSources.filter(s=>s&&s.enabled!==false&&typeof s.url==='string').slice(0,10):[];
