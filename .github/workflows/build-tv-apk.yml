@@ -70,11 +70,18 @@ jobs:
       - name: Restore permanent signing key
         env:
           KEYSTORE_B64: ${{ secrets.VELIORA_KEYSTORE_BASE64 }}
+          VELIORA_STORE_PASSWORD: ${{ secrets.VELIORA_STORE_PASSWORD }}
+          VELIORA_KEY_PASSWORD: ${{ secrets.VELIORA_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.VELIORA_CERT_SHA256 }}
         run: |
           test -n "$KEYSTORE_B64" || { echo "Permanent signing key is not configured"; exit 1; }
+          test -n "$VELIORA_STORE_PASSWORD" && test -n "$VELIORA_KEY_PASSWORD" && test -n "$EXPECTED_CERT" || { echo "Signing passwords or certificate fingerprint missing"; exit 1; }
           mkdir -p android/keystore
           umask 077
           printf '%s' "$KEYSTORE_B64" | base64 --decode > android/keystore/veliora.jks
+          actual=$(keytool -exportcert -alias veliora -keystore android/keystore/veliora.jks -storepass:env VELIORA_STORE_PASSWORD | sha256sum | cut -d' ' -f1)
+          expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test "$actual" = "$expected" || { echo "Signing certificate fingerprint mismatch"; exit 1; }
 
       - name: Build release APK
         env:
@@ -83,6 +90,8 @@ jobs:
         run: gradle -p android assembleRelease --no-daemon --stacktrace
 
       - name: Prepare APK
+        env:
+          EXPECTED_CERT: ${{ vars.VELIORA_CERT_SHA256 }}
         shell: bash
         run: |
           mkdir -p output
@@ -92,7 +101,11 @@ jobs:
           sha256sum Guangyu-TV-1.1.1.apk > SHA256.txt
           ls -lh
           unzip -t Guangyu-TV-1.1.1.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Guangyu-TV-1.1.1.apk
+          report=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Guangyu-TV-1.1.1.apk)
+          printf '%s\n' "$report"
+          actual=$(printf '%s\n' "$report" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test "$actual" = "$expected"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Guangyu-TV-1.1.1.apk | head -15
 
       - name: Upload installable APK

@@ -4,7 +4,7 @@
 # 用法: scripts/build-apk.sh            构建 release APK
 #       scripts/build-apk.sh --clean    清理后重新构建
 #
-# 流程: 同步网页资源 → 中和密码门补丁 → (首次)生成自签名 keystore → gradle 构建
+# 流程: 同步网页资源 → 中和密码门补丁 → 恢复永久签名密钥 → gradle 构建
 #
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -57,7 +57,7 @@ echo "sdk.dir=$ANDROID_HOME" > "$ANDROID_DIR/local.properties"
 info "同步网页资源..."
 rm -rf "$ASSETS_DIR"
 mkdir -p "$ASSETS_DIR"
-cp "$ROOT/index.html" "$ROOT/player.html" "$ASSETS_DIR/"
+cp "$ROOT/index.html" "$ROOT/player.html" "$ROOT/mobile-config.html" "$ASSETS_DIR/"
 cp -R "$ROOT/css" "$ROOT/js" "$ROOT/libs" "$ROOT/image" "$ASSETS_DIR/"
 ok "已同步 index.html player.html css/ js/ libs/ image/"
 
@@ -86,7 +86,7 @@ done
 ok "密码门已中和（内部哈希: ${HASH:0:12}…）"
 
 # ---------------------------------------------------------------
-# 3. 首次构建自动生成自签名 keystore（gitignore，不入库）
+# 3. 检查永久签名密钥（gitignore，不入库）
 # ---------------------------------------------------------------
 KEYSTORE="$ANDROID_DIR/keystore/veliora.jks"
 if [ ! -f "$KEYSTORE" ]; then

@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// 自签名密钥由 scripts/build-apk.sh 首次构建时生成（不入库）
+// 永久签名密钥由安全备份恢复，不自动生成，不入库
 val localKeystore = rootProject.file("keystore/veliora.jks")
 
 android {
@@ -57,6 +57,6 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
 }
 
- tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     doFirst { require(localKeystore.isFile) { "Missing permanent release keystore" } }
 }

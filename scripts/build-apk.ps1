@@ -1,7 +1,7 @@
 ﻿# Veliora Android TV APK 一键构建脚本 (Windows)
 # 用法: powershell -ExecutionPolicy Bypass -File scripts\build-apk.ps1 [-Clean]
 #
-# 流程: 同步网页资源 → 中和密码门补丁 → (首次)生成自签名 keystore → gradle 构建
+# 流程: 同步网页资源 → 中和密码门补丁 → 恢复永久签名密钥 → gradle 构建
 # 与 scripts/build-apk.sh (macOS/Linux) 保持一致
 param([switch]$Clean)
 
@@ -88,7 +88,7 @@ foreach ($page in 'index.html', 'player.html') {
 Ok "密码门已中和 (内部哈希: $($hash.Substring(0,12))...)"
 
 # ---------------------------------------------------------------
-# 3. 首次构建自动生成自签名 keystore (gitignore, 不入库)
+# 3. 检查永久签名密钥 (gitignore, 不入库)
 # ---------------------------------------------------------------
 $keystore = Join-Path $AndroidDir 'keystore\veliora.jks'
 if (-not (Test-Path $keystore)) {
