@@ -427,6 +427,7 @@ class PlayerActivity : Activity() {
 
         exo.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (exitingPlayer || player !== exo) return
                 currentVideoHeight = 0
                 stallSkips = 0    // 跳过次数按集算
                 pendingIntroSkip = true
@@ -434,11 +435,13 @@ class PlayerActivity : Activity() {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
+                if (exitingPlayer || player !== exo) return
                 rebuildQualityOptions(tracks)
                 refreshFunctionBar()
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (exitingPlayer || player !== exo) return
                 if (videoSize.height > 0 && videoSize.height != currentVideoHeight) {
                     currentVideoHeight = videoSize.height
                     showOverlayHint()
@@ -446,6 +449,7 @@ class PlayerActivity : Activity() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (exitingPlayer || player !== exo) return
                 when (playbackState) {
                     Player.STATE_BUFFERING -> {
                         showLoading()
@@ -460,6 +464,7 @@ class PlayerActivity : Activity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (exitingPlayer || player !== exo) return
                 // 原生管线播不了的流（如奇葩封装），回退 WebView hls.js 播放器兜底
                 Toast.makeText(
                     this@PlayerActivity,
@@ -1072,6 +1077,7 @@ class PlayerActivity : Activity() {
     override fun onDestroy() {
         cancelPending()
         releasePlayer()
+        handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
