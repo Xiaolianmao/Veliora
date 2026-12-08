@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode 只增不减：电视上已装过 versionCode 2 的包，回退会导致无法覆盖安装
-        versionCode = 7
+        versionCode = 8
         versionName = "1.1.1"
     }
 
@@ -23,9 +23,9 @@ android {
         create("release") {
             if (localKeystore.exists()) {
                 storeFile = localKeystore
-                storePassword = "veliora"
+                storePassword = System.getenv("VELIORA_STORE_PASSWORD") ?: "veliora"
                 keyAlias = "veliora"
-                keyPassword = "veliora"
+                keyPassword = System.getenv("VELIORA_KEY_PASSWORD") ?: "veliora"
             }
         }
     }
@@ -33,11 +33,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // keystore 缺失时回退 debug 签名，保证 assembleRelease 总能出包
-            signingConfig = if (localKeystore.exists())
-                signingConfigs.getByName("release")
-            else
-                signingConfigs.getByName("debug")
+            // 禁止临时调试签名
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -58,4 +55,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+}
+
+ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst { require(localKeystore.isFile) { "Missing permanent release keystore" } }
 }

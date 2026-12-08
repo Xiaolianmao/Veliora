@@ -1418,6 +1418,7 @@
             results: [], selectedIdx: -1,
             doubanCover: hdCover(cover) || '',
             pendingSources: sources.map(sourceLabel),
+            failedSources: [],
             fuzzy: [],  // 非精确同名结果，全部源无精确匹配时兜底
             resumeIndex: typeof resumeIndex === 'number' ? resumeIndex : -1,
             preferSource: (preferSource && sources.includes(preferSource)) ? preferSource : '',
@@ -1434,7 +1435,10 @@
 
         boundedMap(sources, 4, src => {
             if(token!==detailToken)return Promise.resolve();
-            return searchByAPIAndKeyWord(src, title).catch(() => []).then(list => {
+            return searchByAPIAndKeyWord(src, title, true).catch(error => {
+                if(token===detailToken) state.detail.failedSources.push({source:sourceLabel(src),reason:error.name==="AbortError"?"超时":error.message});
+                return [];
+            }).then(list => {
                 if (token !== detailToken) return;   // 已打开其他详情或离开
                 const d = state.detail;
                 if (d.waitFor === src) d.waitFor = '';   // 想等的那个源已经有结论了（有结果或没结果）
@@ -1448,8 +1452,10 @@
                 if (!d.pendingSources.length && !d.results.length) {
                     if (d.fuzzy.length) addDetailResults(d.fuzzy);
                     else {
-                        document.getElementById('detailDesc').textContent = '未找到可播放的片源';
-                        toast('未找到可播放的片源');
+                        const failed=d.failedSources.length;
+                        const message=failed===sources.length?'所有片源连接失败，请检测源或检查网页跨域限制':failed?`未找到影片，另有 ${failed} 个源连接失败`:'片源已连接，但未收录该影片';
+                        document.getElementById('detailDesc').textContent=message;
+                        toast(message);
                     }
                 }
                 // 想等的源没等来（超时/无结果），别干等着：用先到的源顶上

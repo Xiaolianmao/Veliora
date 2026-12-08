@@ -1,7 +1,21 @@
+async function fetchSourceResponse(url, headers, signal) {
+    if (!window.AndroidTV && /^https:\/\//i.test(url)) {
+        try {
+            const direct = await fetch(url, {headers, signal, credentials:'omit', referrerPolicy:'no-referrer'});
+            if (direct.ok) return direct;
+        } catch (e) { if(signal.aborted) throw e; }
+    }
+    const base = PROXY_URL + encodeURIComponent(url);
+    const target = window.ProxyAuth?.addAuthToProxyUrl ? await window.ProxyAuth.addAuthToProxyUrl(base) : base;
+    const response = await fetch(target, {headers, signal});
+    if (!response.ok) throw new Error('HTTP '+response.status);
+    return response;
+}
 // 单个源搜索超时，取自 config.js 的聚合搜索配置
 const SEARCH_TIMEOUT = (typeof AGGREGATED_SEARCH_CONFIG !== 'undefined' && AGGREGATED_SEARCH_CONFIG.timeout) || 8000;
 
-async function searchByAPIAndKeyWord(apiId, query) {
+async function searchByAPIAndKeyWord(apiId, query, strict = false) {
+    let timeoutId;
     try {
         let apiUrl, apiName, apiBaseUrl;
         
@@ -24,19 +38,10 @@ async function searchByAPIAndKeyWord(apiId, query) {
         
         // 添加超时处理
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), SEARCH_TIMEOUT);
+        timeoutId = setTimeout(() => controller.abort(), SEARCH_TIMEOUT);
         
         // 添加鉴权参数到代理URL
-        const proxiedUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
-            await window.ProxyAuth.addAuthToProxyUrl(PROXY_URL + encodeURIComponent(apiUrl)) :
-            PROXY_URL + encodeURIComponent(apiUrl);
-        
-        const response = await fetch(proxiedUrl, {
-            headers: API_CONFIG.search.headers,
-            signal: controller.signal
-        });
-        
-        clearTimeout(timeoutId);
+        const response = await fetchSourceResponse(apiUrl, API_CONFIG.search.headers, controller.signal);
         
         if (!response.ok) {
             return [];
@@ -44,7 +49,8 @@ async function searchByAPIAndKeyWord(apiId, query) {
         
         const data = await response.json();
         
-        if (!data || !data.list || !Array.isArray(data.list) || data.list.length === 0) {
+        if (!data || !Array.isArray(data.list)) throw new Error("Invalid source response");
+        if (data.list.length === 0) {
             return [];
         }
         
@@ -78,16 +84,7 @@ async function searchByAPIAndKeyWord(apiId, query) {
                         const pageTimeoutId = setTimeout(() => pageController.abort(), SEARCH_TIMEOUT);
                         
                         // 添加鉴权参数到代理URL
-                        const proxiedPageUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
-                            await window.ProxyAuth.addAuthToProxyUrl(PROXY_URL + encodeURIComponent(pageUrl)) :
-                            PROXY_URL + encodeURIComponent(pageUrl);
-                        
-                        const pageResponse = await fetch(proxiedPageUrl, {
-                            headers: API_CONFIG.search.headers,
-                            signal: pageController.signal
-                        });
-                        
-                        clearTimeout(pageTimeoutId);
+                        const pageResponse = await fetchSourceResponse(pageUrl, API_CONFIG.search.headers, pageController.signal).finally(()=>clearTimeout(pageTimeoutId));
                         
                         if (!pageResponse.ok) return [];
                         
@@ -125,6 +122,7 @@ async function searchByAPIAndKeyWord(apiId, query) {
         return results;
     } catch (error) {
         console.warn(`API ${apiId} 搜索失败:`, error);
+        if(strict) throw error;
         return [];
-    }
+    } finally { clearTimeout(timeoutId); }
 }

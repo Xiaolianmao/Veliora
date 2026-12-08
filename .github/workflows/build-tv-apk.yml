@@ -67,7 +67,19 @@ jobs:
           print('Synced the Chinese TV interface assets and local mobile configuration page.')
           PY
 
+      - name: Restore permanent signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.VELIORA_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Permanent signing key is not configured"; exit 1; }
+          mkdir -p android/keystore
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > android/keystore/veliora.jks
+
       - name: Build release APK
+        env:
+          VELIORA_STORE_PASSWORD: ${{ secrets.VELIORA_STORE_PASSWORD }}
+          VELIORA_KEY_PASSWORD: ${{ secrets.VELIORA_KEY_PASSWORD }}
         run: gradle -p android assembleRelease --no-daemon --stacktrace
 
       - name: Prepare APK
@@ -80,7 +92,7 @@ jobs:
           sha256sum Guangyu-TV-1.1.1.apk > SHA256.txt
           ls -lh
           unzip -t Guangyu-TV-1.1.1.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Guangyu-TV-1.1.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Guangyu-TV-1.1.1.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Guangyu-TV-1.1.1.apk | head -15
 
       - name: Upload installable APK

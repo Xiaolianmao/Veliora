@@ -33,14 +33,15 @@ export async function onRequest(context) {
         let target;
         try { target = new URL(decodeURIComponent(url.pathname.replace(/^\/proxy\//, ''))); } catch { return new Response('Invalid URL',{status:400}); }
         const host=target.hostname;
-        const allowed=u=>u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname==='movie.douban.com'||u.hostname==='api.douban.com'||u.hostname==='m.douban.com'||/^(?:img\d*|pic\d*)\.doubanio\.com$/.test(u.hostname));
+        const configuredHosts=new Set(String(env.PUBLIC_SOURCE_HOSTS||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(x)));
+        const allowed=u=>u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(configuredHosts.has(u.hostname)||u.hostname==='iptv-org.github.io'||u.hostname==='movie.douban.com'||u.hostname==='api.douban.com'||u.hostname==='m.douban.com'||/^(?:img\d*|pic\d*)\.doubanio\.com$/.test(u.hostname));
         if (!allowed(target)||!['GET','HEAD'].includes(request.method)) return new Response('Destination not allowed',{status:403});
         try {
             for(let n=0;n<4;n++){
-                const upstream=await fetch(target.href,{method:request.method,redirect:'manual',headers:{'Referer':'https://movie.douban.com/','User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(8000)});
+                const upstream=await fetch(target.href,{method:request.method,redirect:'manual',headers:{'Referer':target.origin+'/','User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(8000)});
                 if([301,302,303,307,308].includes(upstream.status)){target=new URL(upstream.headers.get('Location'),target);if(!allowed(target))return new Response('Redirect blocked',{status:403});continue;}
                 const type=upstream.headers.get('Content-Type')||'';
-                if(!/^(image\/(jpeg|png|webp|gif|avif)|application\/json|text\/plain)/i.test(type))return new Response('Unsupported upstream response',{status:502});
+                if(!/^(image\/(jpeg|png|webp|gif|avif)|application\/(json|vnd\.apple\.mpegurl|x-mpegurl|octet-stream)|audio\/mpegurl|text\/plain)/i.test(type))return new Response('Unsupported upstream response',{status:502});
                 return new Response(upstream.body,{status:upstream.status,headers:{'Content-Type':type,'Cache-Control':upstream.ok?'public, max-age=300':'no-store','X-Content-Type-Options':'nosniff'}});
             }
         } catch {return new Response('Upstream unavailable',{status:502});}
