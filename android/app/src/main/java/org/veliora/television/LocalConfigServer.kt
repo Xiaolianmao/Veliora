@@ -23,7 +23,7 @@ import org.json.JSONObject
 
 /**
  * 只在本地网络提供临时手机片源配置页。
- * 二维码里是随机访问密钥；跨域请求不放行，后台不调用任何云服务器。
+ * 局域网直接访问配置页；接口仍使用页面内随机密钥，不调用云服务器。
  */
 internal class LocalConfigServer(
     private val context: Context,
@@ -33,7 +33,6 @@ internal class LocalConfigServer(
     companion object { private const val PORT = 9978 }
     private val key = ByteArray(24).also { SecureRandom().nextBytes(it) }
         .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-    private val pairingCode = key.take(12)
     private val executor = Executors.newCachedThreadPool()
     private var server: ServerSocket? = null
     @Volatile private var running = false
@@ -68,8 +67,8 @@ internal class LocalConfigServer(
         if (!running || ip == null) {
             return JSONObject().put("error", "电视没有可访问的局域网地址，请检查网络连接").toString()
         }
-        val url = "http://$ip:$PORT/pair?key=$key"
-        return JSONObject().put("url", url).put("desktopUrl", "http://$ip:$PORT/").put("code", pairingCode).put("qr", createQr(url)).toString()
+        val url = "http://$ip:$PORT/"
+        return JSONObject().put("url", url).put("desktopUrl", "http://$ip:$PORT/").put("qr", createQr(url)).toString()
     }
 
     private fun findLocalAddress(): String? {
@@ -124,21 +123,14 @@ internal class LocalConfigServer(
             }
 
             when {
-                method == "GET" && path == "/" -> {
-                    val page = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>光屿 · 连接电视</title><style>body{background:#141414;color:#fff;font:16px sans-serif;margin:0}main{max-width:440px;margin:12vh auto;padding:28px;background:#202020;border-radius:12px}h1{color:#e50914}input,button{box-sizing:border-box;width:100%;padding:14px;margin:10px 0;border-radius:5px;font:inherit}input{background:#141414;color:white;border:1px solid #666}button{background:#e50914;color:white;border:0;cursor:pointer}</style><main><h1>光屿</h1><h2>连接电视</h2><p>请输入电视片源管理页面显示的配对码。</p><form action="/pair" method="get"><label for="code">配对码</label><input id="code" name="code" required maxlength="12" pattern="[0-9a-fA-F]{12}" autocomplete="off" autocapitalize="off"><button>连接电视</button></form></main></html>"""
-                    respond(socket, 200, page, "text/html; charset=utf-8")
-                }
-                method == "GET" && path == "/pair" -> {
-                    val requestedKey = rawPath.substringAfter("key=", "").substringBefore('&')
-                    val requestedCode = rawPath.substringAfter("code=", "").substringBefore('&').lowercase()
-                    if (requestedKey != key && requestedCode != pairingCode) { respond(socket, 403, "无效的配对链接"); return }
+                method == "GET" && (path == "/" || path == "/pair") -> {
                     val page = context.assets.open("mobile-config.html").bufferedReader().use { it.readText() }
                         .replace("__PAIRING_TOKEN__", key)
                     respond(socket, 200, page, "text/html; charset=utf-8")
                 }
                 path == "/api/sources" -> {
                     if (headers["x-veliora-key"] != key) {
-                        respond(socket, 403, "{\"error\":\"配对失效，请重新扫码\"}", "application/json; charset=utf-8")
+                        respond(socket, 403, "{\"error\":\"连接失效，请重新打开管理页面\"}", "application/json; charset=utf-8")
                         return
                     }
                     if (method == "GET") {
@@ -241,7 +233,6 @@ internal class LocalConfigServer(
             "Referrer-Policy: no-referrer\r\n" +
             "X-Content-Type-Options: nosniff\r\n" +
             "X-Frame-Options: DENY\r\n" +
-            "Access-Control-Allow-Origin: null\r\n" +
             "Connection: close\r\n\r\n"
         socket.getOutputStream().write(head.toByteArray(StandardCharsets.UTF_8))
         socket.getOutputStream().write(bytes)

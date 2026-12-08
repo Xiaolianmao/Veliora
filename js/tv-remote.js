@@ -2123,7 +2123,7 @@
         let info;
         try { info = JSON.parse(window.AndroidTV.phoneConfigInfo()); }
         catch (e) { toast('启动扫码服务失败'); return; }
-        if (!info || info.error || !info.url || !info.qr || !info.desktopUrl || !info.code) {
+        if (!info || info.error || !info.url || !info.qr || !info.desktopUrl) {
             toast((info && info.error) || '电视网络暂不可用，请检查局域网');
             return;
         }
@@ -2131,9 +2131,8 @@
             '<div style="font-weight:800;font-size:1.35em;color:#fff;margin-bottom:12px">局域网片源管理</div>' +
             '<div style="display:flex;justify-content:center;margin:8px auto 10px">' +
             '<img style="width:200px;height:200px;max-height:39vh;background:#fff;padding:8px;border-radius:6px" src="' + esc(info.qr) + '" alt="片源管理二维码"></div>' +
-            '<div style="font-size:.75em;color:#bbb;line-height:1.6">手机扫码，或电脑浏览器打开下方地址并输入配对码。<br>电脑、手机与电视需连接同一局域网。</div>' +
-            '<div style="font-size:.85em;color:#fff;margin-top:9px">电脑访问：' + esc(info.desktopUrl) + '</div>' +
-            '<div style="font-size:.85em;color:#fff;margin-top:6px">配对码：' + esc(info.code) + '</div>',
+            '<div style="font-size:.75em;color:#bbb;line-height:1.6">手机扫码，或电脑浏览器直接打开下方地址。<br>电脑、手机与电视需连接同一局域网。</div>' +
+            '<div style="font-size:.85em;color:#fff;margin-top:9px">电脑访问：' + esc(info.desktopUrl) + '</div>',
             [{ text: '关闭', value: true }]);
     }
 
