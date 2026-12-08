@@ -2122,7 +2122,7 @@
         const task=optGate.open('<div>全部自定义源检测</div><div id="sourceHealth" style="max-height:50vh;overflow:auto;font-size:1.1vw;text-align:left;margin-top:2vh">正在检测…</div>',[{text:'关闭',value:true}]);
         boundedMap(entries,4,async(s)=>{
             let status='连接失败或超时';
-            try{const url=new URL(s.url);if(s.kind==='vod'){url.searchParams.set('ac','videolist');url.searchParams.set('pg','1');}const raw=await fetchProxyText(url.toString(),15000,true);status='已连接，格式错误';if(s.kind==='live'){if(parseLiveList(raw,s.url).length)status='列表可用';}else{const data=JSON.parse(raw);if(Array.isArray(data.list))status=data.list.length?'接口可用':'接口可达但无内容';}}catch(e){}
+            try{const url=new URL(s.url);if(s.kind==='vod'){url.searchParams.set('ac','videolist');url.searchParams.set('pg','1');}if(s.kind==='live'){status=(await readLivePlaylist(s.url)).length?'列表可用':'已连接，列表为空或格式错误';}else{const raw=await fetchProxyText(url.toString(),15000,true);status='已连接，格式错误';const data=JSON.parse(raw);if(Array.isArray(data.list))status=data.list.length?'接口可用':'接口可达但无内容';}}catch(e){status=e.name==='AbortError'?'连接超时':e.message||'连接失败';}
             results.push(esc(s.name)+' · '+(s.kind==='live'?'直播':'点播')+'：'+status);
             const el=document.getElementById('sourceHealth');if(el)el.innerHTML=results.join('<br>');
         });
@@ -2490,6 +2490,17 @@
 
     // 直播独立配置；不参与点播聚合搜索。
     let liveUpdatedAt=0, liveActiveSignature='', liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=32;
+    async function readLivePlaylist(url) {
+        if(!window.AndroidTV)return parseLiveList(await fetchProxyText(url,15000,true),url);
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),18000);
+        try{
+            const response=await fetch('/native-playlist?url='+encodeURIComponent(url),{signal:controller.signal,cache:'no-store'});
+            const raw=await response.text();
+            if(!response.ok){let message='HTTP '+response.status;try{message=JSON.parse(raw).error||message;}catch(e){}throw Error(message);}
+            return parseLiveList(raw,response.headers.get('X-Playlist-URL')||url);
+        }finally{clearTimeout(timer);}
+    }
     function parseLiveList(text, baseUrl) {
         const channels=[];
         let pending=null,txtGroup='';
@@ -2650,7 +2661,7 @@
             if(generation!==liveGeneration)return;
             const hit=saved[s.url];
             if(!force&&hit&&Array.isArray(hit.items)&&Date.now()-hit.time<900000){completed++;schedulePublish();return;}
-            let items=[];try{items=parseLiveList(await fetchProxyText(s.url,15000,true),s.url);if(!items.length)failures.push((s.name||'直播源')+'：列表为空或格式不支持');}catch(e){failures.push((s.name||'直播源')+'：'+(e.name==='AbortError'?'连接超时':e.message||'连接失败'));}
+            let items=[];try{items=await readLivePlaylist(s.url);if(!items.length)failures.push((s.name||'直播源')+'：列表为空或格式不支持');}catch(e){failures.push((s.name||'直播源')+'：'+(e.name==='AbortError'?'连接超时':e.message||'连接失败'));}
             if(generation!==liveGeneration)return;
             if(items.length){perSource.set(s.url,items);saved[s.url]={time:Date.now(),items};revision++;}
             completed++;schedulePublish();

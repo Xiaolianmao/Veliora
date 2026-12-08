@@ -43,6 +43,51 @@ class ProxyHandler {
         .retryOnConnectionFailure(true) // 对应 server.mjs 的 maxRetries 重试
         .build()
 
+    private val playlistClient = client.newBuilder()
+        .callTimeout(12, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .build()
+
+    fun playlist(uri: Uri): WebResourceResponse {
+        val target = uri.getQueryParameter("url").orEmpty()
+        if (!isValidUrl(target)) return errorResponse(400, "无效或被禁止的直播源地址")
+        return try {
+            val request = Request.Builder().url(target)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "*/*")
+                .build()
+            playlistClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return errorResponse(response.code.coerceIn(400, 599), "直播源 HTTP ${response.code}")
+                val body = response.body ?: return errorResponse(502, "直播源无响应体")
+                val source = body.source()
+                val buffer = okio.Buffer()
+                val limit = 8L * 1024 * 1024
+                while (buffer.size <= limit) {
+                    val n = source.read(buffer, minOf(8192L, limit + 1 - buffer.size))
+                    if (n == -1L) break
+                }
+                if (buffer.size > limit) return errorResponse(413, "直播列表超过 8 MiB")
+                val bytes = buffer.readByteArray()
+                val declared = body.contentType()?.charset()
+                val utf = String(bytes, Charsets.UTF_8)
+                val decoded = if (declared != null) String(bytes, declared)
+                    else if (utf.contains('\uFFFD')) String(bytes, charset("GB18030")) else utf
+                WebResourceResponse("text/plain", "UTF-8", 200, "OK",
+                    mapOf("Cache-Control" to "no-store", "X-Playlist-URL" to response.request.url.toString()),
+                    ByteArrayInputStream(decoded.toByteArray(Charsets.UTF_8)))
+            }
+        } catch (e: java.net.UnknownHostException) {
+            errorResponse(502, "域名解析失败")
+        } catch (e: java.io.InterruptedIOException) {
+            errorResponse(504, "直播源连接或读取超时")
+        } catch (e: javax.net.ssl.SSLException) {
+            errorResponse(502, "直播源 TLS 连接失败")
+        } catch (e: Exception) {
+            errorResponse(502, "直播源网络请求失败")
+        }
+    }
+
     fun handle(uri: Uri): WebResourceResponse {
         val target: String
         try {
@@ -110,7 +155,7 @@ class ProxyHandler {
     }
 
     private fun errorResponse(code: Int, message: String): WebResourceResponse {
-        val json = """{"success":false,"error":"$message"}"""
+        val json = org.json.JSONObject().put("success", false).put("error", message).toString()
         // reasonPhrase 需为 ASCII，中文信息放在 JSON body 里
         return WebResourceResponse(
             "application/json", "utf-8", code, "Proxy Error",

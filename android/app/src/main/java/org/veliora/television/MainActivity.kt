@@ -155,6 +155,7 @@ class MainActivity : Activity() {
             ): WebResourceResponse? {
                 val url = request.url
                 // /proxy/<encodedUrl> → 原生转发（替代 server.mjs 代理端点）
+                if (url.host == HOST && url.path == "/native-playlist") return proxy.playlist(url)
                 if (url.host == HOST && url.encodedPath?.startsWith("/proxy/") == true) {
                     return proxy.handle(url)
                 }

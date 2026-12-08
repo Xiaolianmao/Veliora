@@ -84,7 +84,7 @@ function apiTextForEpisodes(){const s=fs.readFileSync('js/api.js','utf8');return
 assert.equal(vm.runInContext('extractSourceEpisodes("第一集$https://example.com/a.m3u8?token=$abc")[0]',episodeContext),'https://example.com/a.m3u8?token=$abc');
 assert.equal(vm.runInContext('extractSourceEpisodes(null).length',episodeContext),0);
 
-assert.match(tv,/fetchProxyText\(s.url,15000,true\)/);assert.match(tv,/列表为空或格式不支持/);
+assert.match(tv,/await readLivePlaylist\(s.url\)/);assert.match(tv,/列表为空或格式不支持/);
 
 assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('#EXTM3U\r#extinf:-1 tvg-name="BBC",BBC, News\rhttps://example.com/a')+')[0].name',context),'BBC, News');
 assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('地方，#genre#\n厦门，https://example.com/a')+')[0].group',context),'地方');
