@@ -2,16 +2,12 @@ name: 构建光屿电视安装包
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/build-tv-apk.yml']
 
 permissions:
   contents: read
 
 jobs:
   build-android-tv:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Authorized restored live transport retry'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
