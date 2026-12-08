@@ -2525,7 +2525,7 @@
     // ============================================================
 
     // 直播独立配置；不参与点播聚合搜索。
-    let liveActiveSignature='', liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=100;
+    let liveActiveSignature='', liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=32;
     function parseLiveList(text) {
         const channels = [];
         let pending = null, txtGroup = '';
@@ -2590,12 +2590,13 @@
         document.querySelectorAll('#liveChannels .live-channel').forEach(b=>{const c=channels[Number(b.dataset.liveIndex)];if(c){const cover=b.querySelector('.live-cover');if(cover&&!cover.querySelector('img'))attachLiveLogo(cover,c,cover.querySelector('.live-fallback'));}});
     }
     function attachLiveLogo(cover,c,fallback){
-        const urls=[...new Set([c.logo,c.databaseLogo].filter(x=>/^https?:\/\//i.test(x||'')))];
-        if(!urls.length)return;
+        const urls=()=>[...new Set([c.logo,c.databaseLogo].filter(x=>/^https?:\/\//i.test(x||'')))];
+        const tried=new Set();
+        if(!urls().length)return;
         const img=document.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';
         img.onload=()=>{if(fallback)fallback.hidden=true;};
-        img.onerror=()=>{if(urls.length)img.src=urls.shift();else img.remove();};
-        img.src=urls.shift();cover.appendChild(img);
+        const next=()=>{const url=urls().find(u=>!tried.has(u));if(url){tried.add(url);img.src=url;}else img.remove();};
+        img.onerror=next;next();cover.appendChild(img);
     }
     function renderLiveChannels() {
         const box = document.getElementById('liveChannels');
@@ -2621,13 +2622,13 @@
             fragment.appendChild(b);
         });
         box.appendChild(fragment);
-        if(channels.length>liveLimit){box.appendChild(chipBtn('显示更多频道',()=>{const previous=liveLimit;liveLimit+=100;renderLiveChannels();setFocus(box.children[previous]);}));}
+        if(channels.length>liveLimit){box.appendChild(chipBtn('显示更多频道',()=>{const previous=liveLimit;liveLimit+=32;renderLiveChannels();setFocus(box.children[previous]);}));}
         document.getElementById('liveStatus').textContent = channels.length ? '共 '+channels.length+' 个频道' : '暂无频道，请在局域网配置中添加有效的直播列表。';
     }
     async function renderLive(force=false) {
         const filters=document.getElementById('liveFilters');
         filters.textContent='';
-        ['全部','央视','卫视','地方台','海外','其他'].forEach(g=>filters.appendChild(chipBtn(g,()=>{liveGroup=g;liveLimit=100;renderLive();setFocus([...filters.children].find(x=>x.textContent===g),false);},g===liveGroup?'on':'')));
+        ['全部','央视','卫视','地方台','海外','其他'].forEach(g=>filters.appendChild(chipBtn(g,()=>{liveGroup=g;liveLimit=32;renderLive();setFocus([...filters.children].find(x=>x.textContent===g),false);},g===liveGroup?'on':'')));
         filters.appendChild(chipBtn('刷新',()=>{renderLive(true);setFocus([...filters.children].find(x=>x.textContent.includes('刷新')),false);},null,'check'));
 
         const rawSources=store.get('liveSources',[]);
@@ -2641,8 +2642,9 @@
         let saved={};try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')||{};}catch(e){}
         const perSource=new Map();
         for(const s of sources){const hit=saved[s.url];if(hit&&Array.isArray(hit.items)&&Date.now()-hit.time<604800000)perSource.set(s.url,hit.items);}
-        let completed=0;
+        let completed=0, publishTimer=null;
         const publish=()=>{
+            clearTimeout(publishTimer);publishTimer=null;
             if(generation!==liveGeneration)return;
             const grouped=new Map();
             for(const list of perSource.values())for(const c of list){
@@ -2661,18 +2663,19 @@
             }
         };
         publish();
+        const schedulePublish=()=>{if(!liveCache.length)publish();else if(publishTimer===null)publishTimer=setTimeout(publish,180);};
         // Each source publishes independently; a slow source cannot hold back successful sources.
         await boundedMap(sources,4,async s=>{
             if(generation!==liveGeneration)return;
             const hit=saved[s.url];
-            if(!force&&hit&&Array.isArray(hit.items)&&Date.now()-hit.time<900000){completed++;publish();return;}
+            if(!force&&hit&&Array.isArray(hit.items)&&Date.now()-hit.time<900000){completed++;schedulePublish();return;}
             const items=parseLiveList(await fetchProxyText(s.url,8000));
             if(generation!==liveGeneration)return;
             if(items.length){perSource.set(s.url,items);saved[s.url]={time:Date.now(),items};}
-            completed++;publish();
+            completed++;schedulePublish();
         });
         if(generation!==liveGeneration)return;
-        liveBusy=false;
+        publish();liveBusy=false;
         try{const active=Object.fromEntries(sources.filter(s=>saved[s.url]).map(s=>[s.url,saved[s.url]]));const serialized=JSON.stringify(active);if(serialized.length<1800000)localStorage.setItem(storageKey,serialized);}catch(e){}
         if(liveCache.length)enrichLiveLogos(liveCache,generation);
     }

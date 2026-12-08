@@ -25,4 +25,6 @@ assert.match(html,/id="srcActions"/);assert.match(html,/id="srcChips" hidden/);a
 
 assert.match(tv,/homeRecommendationsV2/);assert.match(tv,/i\+=4/);assert.match(tv,/generation===homeLoadGeneration/);assert.match(tv,/requestAnimationFrame\(\(\)=>setTimeout\(\(\)=>loadHome/);console.log('PASS: staged home rendering, cache and deferred startup');
 
-assert.match(tv,/livePlaylistCacheV2/);assert.match(tv,/boundedMap\(sources,4/);assert.match(tv,/completed\+\+;publish\(\)/);console.log('PASS: cached and progressive live source loading');
+assert.match(tv,/livePlaylistCacheV2/);assert.match(tv,/boundedMap\(sources,4/);assert.match(tv,/completed\+\+;schedulePublish\(\)/);console.log('PASS: cached and progressive live source loading');
+
+assert.match(tv,/liveLimit=32/);assert.match(tv,/setTimeout\(publish,180\)/);console.log('PASS: bounded live card rendering');
