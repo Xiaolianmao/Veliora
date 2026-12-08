@@ -20,3 +20,5 @@ assert.equal(vm.runInContext('liveCategory({name:"厦门综合",group:""})',cont
 assert.equal(vm.runInContext('logoName("ＢＢＣ News HD")',context),'bbcnews');
 assert.equal(vm.runInContext('parseLiveList('+JSON.stringify('海外,#genre#\nBBC News,https://example.com/bbc.m3u8')+')[0].group',context),'海外');
 assert.match(tv,/originalCategories/);console.log('PASS: TXT group parsing, normalized logo names, metadata category refresh');
+
+assert.match(html,/id="srcActions"/);assert.match(html,/id="srcChips" hidden/);assert.ok(html.indexOf('id="liveSourceChips"')<html.indexOf('id="customChips"'));assert.ok(html.indexOf('id="customChips"')<html.indexOf('id="lanSourceChips"'));assert.match(tv,/chipBtn\('选择采集源'/);assert.doesNotMatch(tv.slice(tv.indexOf('function renderCustomChips'),tv.indexOf('function renderLiveSourceChips')),/删除源/);console.log('PASS: settings hierarchy and source-only rows');

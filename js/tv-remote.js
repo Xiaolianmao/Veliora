@@ -2092,6 +2092,7 @@
 
         const box = document.getElementById('srcChips');
         box.innerHTML = '';
+        act.appendChild(chipBtn('选择采集源',()=>{box.hidden=!box.hidden;if(!box.hidden)setFocus(box.querySelector('.chip'));},null));
         entries.forEach(([key, site]) => {
             if (site.adult && (typeof HIDE_BUILTIN_ADULT_APIS !== 'undefined') && HIDE_BUILTIN_ADULT_APIS) return;
             box.appendChild(chipBtn(
@@ -2163,40 +2164,17 @@
     }
     let customDelMode = false;
     function renderCustomChips() {
-        const box = document.getElementById('customChips');
-        box.innerHTML = '';
-        const sel = new Set(getSelected());
-        const customs = getCustomAPIs();
-        customs.forEach((api, i) => {
-            const key = 'custom_' + i;
-            box.appendChild(chipBtn(
-                api.name + (api.isAdult ? ' ⚠18+' : ''),
-                () => {
-                    if (customDelMode) {
-                        removeCustomSource(i);
-                        toast('已删除：' + api.name);
-                        return;
-                    }
-                    toggleSource(key);
-                },
-                customDelMode ? 'warn' : (sel.has(key) ? 'on' : ''),
-                customDelMode ? 'close' : (sel.has(key) ? 'check' : null)));
+        const box=document.getElementById('customChips');box.textContent='';
+        const sel=new Set(getSelected()),customs=getCustomAPIs();
+        customs.forEach((api,i)=>{
+            const key='custom_'+i;
+            box.appendChild(chipBtn(api.name+(api.isAdult?' ⚠18+':''),async()=>{
+                const action=await optGate.open(esc(api.name),[{text:sel.has(key)?'停用':'启用',value:'toggle'},{text:'删除',value:'delete',cls:'warn'},{text:'取消',value:'cancel'}]);
+                if(action==='toggle')toggleSource(key);
+                else if(action==='delete'){const ok=await optGate.open('确认删除该点播源？',[{text:'删除',value:true,cls:'warn'},{text:'取消',value:false}]);if(ok){removeCustomSource(i);renderSettings();setFocus(document.querySelector('#customChips .chip')||document.querySelector('#lanSourceChips .chip'));}}
+            },sel.has(key)?'on':'',sel.has(key)?'check':null));
         });
-
-
-
-        if (customs.length) {
-            box.appendChild(chipBtn(customDelMode ? '完成' : '删除源', () => {
-                customDelMode = !customDelMode;
-                renderCustomChips();
-                setTimeout(() => setFocus(document.querySelector('#customChips .chip')), 60);
-            }, customDelMode ? 'warn' : '', customDelMode ? 'check' : 'del'));
-        } else if (!customs.length && !customDelMode) {
-            const hint = document.createElement('span');
-            hint.className = 'chips-label';
-            hint.textContent = '未添加自定义源';
-            box.appendChild(hint);
-        }
+        if(!customs.length){const hint=document.createElement('span');hint.className='chips-label';hint.textContent='暂无点播源';box.appendChild(hint);}
     }
 
     function renderLiveSourceChips() {
