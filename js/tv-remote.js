@@ -536,19 +536,28 @@
                 track.appendChild(frag);await yieldHomeFrame();
             }
         };
-        // Render cached rows first; refresh expired rows on next home visit instead of replacing focused cards.
-        for(const cfg of HOME_ROWS){
-            if(!valid())return;
+        // Fetch at most two uncached rows concurrently, preserving display order.
+        const pending=new Map();
+        let next=0;
+        const prepare=async cfg=>{
             const k=cfg.type+'|'+cfg.tag, hit=cache[k];
-            if(hit&&Array.isArray(hit.items)&&hit.items.length&&Date.now()-hit.time<86400000){await draw(cfg,hit.items);continue;}
+            if(hit&&Array.isArray(hit.items)&&hit.items.length&&Date.now()-hit.time<86400000)return hit.items;
             try{
                 const url='https://movie.douban.com/j/search_subjects?type='+cfg.type+'&tag='+encodeURIComponent(cfg.tag)+'&sort=recommend&page_limit=14&page_start=0';
                 const data=await fetchDoubanData(url);
-                if(!valid())return;
-                const subs=(data&&data.subjects)||[];
-                if(subs.length){cache[k]={time:Date.now(),items:subs.slice(0,14).map(x=>({id:x.id,title:x.title,cover:x.cover,rate:x.rate}))};await draw(cfg,subs.slice(0,14));}
-                else if(hit&&Array.isArray(hit.items))await draw(cfg,hit.items);
-            }catch(e){if(hit&&Array.isArray(hit.items))await draw(cfg,hit.items);}
+                const subs=Array.isArray(data?.subjects)?data.subjects.filter(x=>x&&x.title).slice(0,14):[];
+                if(valid()&&subs.length){cache[k]={time:Date.now(),items:subs.map(x=>({id:x.id,title:x.title,cover:x.cover,rate:x.rate}))};return subs;}
+            }catch(e){}
+            return hit&&Array.isArray(hit.items)?hit.items.filter(x=>x&&x.title):[];
+        };
+        const fill=()=>{while(valid()&&pending.size<2&&next<HOME_ROWS.length){const i=next++;pending.set(i,prepare(HOME_ROWS[i]));}};
+        fill();
+        for(let i=0;i<HOME_ROWS.length;i++){
+            if(!valid())return;
+            const items=await pending.get(i);
+            pending.delete(i);fill();
+            if(!valid())return;
+            await draw(HOME_ROWS[i],items||[]);
         }
         if(!valid())return;
         try{localStorage.setItem(HOME_CACHE_KEY,JSON.stringify(cache));}catch(e){}

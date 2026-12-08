@@ -65,3 +65,6 @@ assert.match(fs.readFileSync('js/api.js','utf8'),/function sourceTimeoutSignal/)
 
 assert.match(tv,/publishedRevision===revision/);
 assert.match(tv,/revision\+\+/);
+
+assert.match(tv,/pending.size<2/);
+assert.match(tv,/await draw\(HOME_ROWS\[i\],items\|\|\[\]\)/);
