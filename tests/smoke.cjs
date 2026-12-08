@@ -24,3 +24,5 @@ assert.match(tv,/originalCategories/);console.log('PASS: TXT group parsing, norm
 assert.match(html,/id="srcActions"/);assert.match(html,/id="srcChips" hidden/);assert.ok(html.indexOf('id="liveSourceChips"')<html.indexOf('id="customChips"'));assert.ok(html.indexOf('id="customChips"')<html.indexOf('id="lanSourceChips"'));assert.match(tv,/chipBtn\('选择采集源'/);assert.doesNotMatch(tv.slice(tv.indexOf('function renderCustomChips'),tv.indexOf('function renderLiveSourceChips')),/删除源/);console.log('PASS: settings hierarchy and source-only rows');
 
 assert.match(tv,/homeRecommendationsV2/);assert.match(tv,/i\+=4/);assert.match(tv,/generation===homeLoadGeneration/);assert.match(tv,/requestAnimationFrame\(\(\)=>setTimeout\(\(\)=>loadHome/);console.log('PASS: staged home rendering, cache and deferred startup');
+
+assert.match(tv,/livePlaylistCacheV2/);assert.match(tv,/boundedMap\(sources,4/);assert.match(tv,/completed\+\+;publish\(\)/);console.log('PASS: cached and progressive live source loading');

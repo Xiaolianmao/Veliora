@@ -2144,7 +2144,7 @@
     // 手机提交新配置后直接刷新电视片源状态，不必退出或重装应用。
     window.velioraReloadSources = function () {
         syncYellowFilterWithAdult();
-        liveCache = null;
+        liveCache = null; liveGeneration++; liveBusy=false;
         if (state.view === 'settings') renderSettings();
         if (state.view === 'live') renderLive(true);
         toast('片源配置已同步');
@@ -2190,7 +2190,7 @@
                 else if(action==='edit'){const name=await promptGate.open('新的直播源名称');if(!name)return;const url=await promptGate.open('新的直播列表地址',{charset:'url'});if(!url||!/^https?:\/\//i.test(url)){toast('请输入有效地址');return;}s.name=name;s.url=url;}
                 else if(action==='delete'){const ok=await optGate.open('确认删除该直播源？',[{text:'删除',value:true,cls:'warn'},{text:'取消',value:false}]);if(!ok)return;list.splice(i,1);}
                 else return;
-                store.set('liveSources',list);liveCache=null;renderLiveSourceChips();setFocus(box.querySelector('.chip'));
+                store.set('liveSources',list);liveCache=null;liveGeneration++;liveBusy=false;renderLiveSourceChips();setFocus(box.querySelector('.chip'));
             },s.enabled===false?'':'on',s.enabled===false?null:'check'));
         });
         if(!list.length){const hint=document.createElement('span');hint.className='chips-label';hint.textContent='暂无直播源';box.appendChild(hint);}
@@ -2525,7 +2525,7 @@
     // ============================================================
 
     // 直播独立配置；不参与点播聚合搜索。
-    let liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=100;
+    let liveActiveSignature='', liveCache = null, liveGeneration = 0, liveGroup = '全部', liveBusy=false, liveLimit=100;
     function parseLiveList(text) {
         const channels = [];
         let pending = null, txtGroup = '';
@@ -2630,27 +2630,51 @@
         ['全部','央视','卫视','地方台','海外','其他'].forEach(g=>filters.appendChild(chipBtn(g,()=>{liveGroup=g;liveLimit=100;renderLive();setFocus([...filters.children].find(x=>x.textContent===g),false);},g===liveGroup?'on':'')));
         filters.appendChild(chipBtn('刷新',()=>{renderLive(true);setFocus([...filters.children].find(x=>x.textContent.includes('刷新')),false);},null,'check'));
 
-        if(liveCache&&!force){renderLiveChannels();return;}
-        if(liveBusy&&!force)return;
-        liveBusy=true;
-        const generation=++liveGeneration;
         const rawSources=store.get('liveSources',[]);
-        const sources=Array.isArray(rawSources)?rawSources.filter(s=>s&&s.enabled!==false&&typeof s.url==='string'):[];
-        document.getElementById('liveStatus').textContent='正在读取直播列表…';
-        document.getElementById('liveChannels').textContent='';
-        const lists=await boundedMap(sources.slice(0,10),3,async s=>parseLiveList(await fetchProxyText(s.url,10000)));
+        const sources=Array.isArray(rawSources)?rawSources.filter(s=>s&&s.enabled!==false&&typeof s.url==='string').slice(0,10):[];
+        const signature=JSON.stringify(sources.map(s=>s.url));
+        if(liveBusy&&!force&&liveActiveSignature===signature){if(liveCache)renderLiveChannels();return;}
+        if(liveCache&&!force&&liveActiveSignature===signature){renderLiveChannels();return;}
+        liveActiveSignature=signature;liveBusy=true;
+        const generation=++liveGeneration;
+        const storageKey='livePlaylistCacheV2';
+        let saved={};try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')||{};}catch(e){}
+        const perSource=new Map();
+        for(const s of sources){const hit=saved[s.url];if(hit&&Array.isArray(hit.items)&&Date.now()-hit.time<604800000)perSource.set(s.url,hit.items);}
+        let completed=0;
+        const publish=()=>{
+            if(generation!==liveGeneration)return;
+            const grouped=new Map();
+            for(const list of perSource.values())for(const c of list){
+                const name=c.name.trim();if(!name||name.length>100||/广告专用|扫码观看|最新网址/.test(name))continue;
+                const key=c.id?c.id.toLowerCase():name.toUpperCase().replace(/\s+/g,'')+'|'+(c.group||'');
+                if(!grouped.has(key))grouped.set(key,{name,category:liveCategory(c),logo:c.logo||'',id:c.id||'',group:c.group||'',urls:[]});
+                const group=grouped.get(key);if(!group.logo&&c.logo)group.logo=c.logo;if(!group.urls.includes(c.url))group.urls.push(c.url);
+            }
+            const focused=current&&current.closest&&current.closest('.live-channel');
+            const old=focused&&liveCache&&liveCache[Number(focused.dataset.liveIndex)];
+            liveCache=[...grouped.values()];
+            if(state.view==='live'){
+                renderLiveChannels();
+                if(focused){const next=liveCache.findIndex(c=>c.name===old?.name&&c.id===old?.id&&c.group===old?.group);const target=[...document.querySelectorAll('#liveChannels .live-channel')].find(b=>Number(b.dataset.liveIndex)===next);setFocus(target||document.querySelector('#liveChannels .focusable')||document.querySelector('#liveFilters .focusable'),false);}
+                if(completed<sources.length)document.getElementById('liveStatus').textContent=(liveCache.length?'已加载 '+liveCache.length+' 个频道':'正在读取直播列表')+' · '+completed+'/'+sources.length+' 个源';
+            }
+        };
+        publish();
+        // Each source publishes independently; a slow source cannot hold back successful sources.
+        await boundedMap(sources,4,async s=>{
+            if(generation!==liveGeneration)return;
+            const hit=saved[s.url];
+            if(!force&&hit&&Array.isArray(hit.items)&&Date.now()-hit.time<900000){completed++;publish();return;}
+            const items=parseLiveList(await fetchProxyText(s.url,8000));
+            if(generation!==liveGeneration)return;
+            if(items.length){perSource.set(s.url,items);saved[s.url]={time:Date.now(),items};}
+            completed++;publish();
+        });
         if(generation!==liveGeneration)return;
         liveBusy=false;
-        const grouped=new Map();
-        lists.flat().forEach(c=>{
-            const name=c.name.trim();if(!name||name.length>100||/广告专用|扫码观看|最新网址/.test(name))return;
-            const key=c.id?c.id.toLowerCase():name.toUpperCase().replace(/\s+/g,'')+'|'+(c.group||'');
-            if(!grouped.has(key))grouped.set(key,{name,category:liveCategory(c),logo:c.logo||'',id:c.id||'',group:c.group||'',urls:[]});
-            const group=grouped.get(key);if(!group.logo&&c.logo)group.logo=c.logo;if(!group.urls.includes(c.url))group.urls.push(c.url);
-        });
-        liveCache=[...grouped.values()].sort((a,b)=>({央视:0,卫视:1,地方台:2,海外:3,其他:4}[a.category]-{央视:0,卫视:1,地方台:2,海外:3,其他:4}[b.category])||a.name.localeCompare(b.name,'zh',{numeric:true}));
-        if(state.view==='live')renderLiveChannels();
-        enrichLiveLogos(liveCache,generation);
+        try{const active=Object.fromEntries(sources.filter(s=>saved[s.url]).map(s=>[s.url,saved[s.url]]));const serialized=JSON.stringify(active);if(serialized.length<1800000)localStorage.setItem(storageKey,serialized);}catch(e){}
+        if(liveCache.length)enrichLiveLogos(liveCache,generation);
     }
     async function showMovieInfo(item) {
         const previous=current;
