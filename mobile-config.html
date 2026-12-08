@@ -6,40 +6,7 @@
 <meta name="theme-color" content="#141414">
 <title>光屿 · 片源管理</title>
 <style>
-:root{--bg:#141414;--panel:#2a2a2a;--surface:#202020;--text:#fff;--dim:#b3b3b3;--red:#e50914;--line:#373737;--font:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif}
-*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased;background:radial-gradient(ellipse at 85% -12%,rgba(229,9,20,.18),transparent 42%),var(--bg);min-height:100vh}
-button,input{font:inherit}button{cursor:pointer}header{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,env(safe-area-inset-left));border-bottom:1px solid #292929;background:rgba(20,20,20,.88)}
-.brand{font-weight:900;letter-spacing:.6px;font-size:26px;color:var(--red)}.tag{border:1px solid #404040;color:var(--dim);font-size:12px;letter-spacing:.4px;border-radius:2px;padding:7px 10px}
-main{max-width:800px;margin:auto;padding:0 22px 80px}
-.hero{position:relative;padding:48px 0 32px;border-bottom:1px solid #303030}
-.hero:before{content:"";position:absolute;right:-12px;top:0;width:60%;height:100%;background:linear-gradient(90deg,var(--bg),rgba(20,20,20,.2)),radial-gradient(ellipse at center,rgba(229,9,20,.2),transparent 72%);pointer-events:none}
-.eyebrow{position:relative;font-size:12px;letter-spacing:2.2px;color:#e1a4a8;font-weight:700}
-h1{position:relative;font-size:clamp(30px,8vw,44px);margin:12px 0 14px;line-height:1.15;letter-spacing:-.5px}
-.hero p{position:relative;color:#c2c2c2;font-size:14px;line-height:1.75;max-width:490px;margin:0}
-.status{display:flex;align-items:center;gap:8px;color:#d0d0d0;font-size:13px;margin-top:20px}
-.dot{width:7px;height:7px;border-radius:50%;background:#a1a1a1}.dot.ready{background:#6dd8a5;box-shadow:0 0 0 3px rgba(109,216,165,.12)}
-.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:32px 0 14px}.section-head h2{margin:0;font-size:19px;letter-spacing:.1px}.counter{color:var(--dim);font-size:13px}
-.sources{display:grid;gap:14px}
-.source{border:1px solid var(--line);background:linear-gradient(135deg,#292929,#202020);border-radius:9px;padding:18px}
-.source-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px}
-.source-index{font-size:12px;letter-spacing:1px;color:#999}.actions{display:flex;gap:8px;align-items:center}
-.del{border:0;color:#b7b7b7;background:#383838;border-radius:4px;padding:7px 12px;font-size:12px}.del:hover{background:#4b3434;color:#fff}
-label.field{display:block;margin-bottom:14px}.field span{display:block;font-size:12px;font-weight:600;color:#c7c7c7;margin-bottom:7px}
-input[type=text],input[type=url]{width:100%;color:#fff;background:#161616;border:1px solid #484848;border-radius:5px;padding:13px 12px;font-size:14px;outline:0;min-height:46px}
-input:focus{border-color:#e50914;box-shadow:0 0 0 2px rgba(229,9,20,.13)}
-input::placeholder{color:#777}
-.switch-line{display:flex;gap:8px;align-items:center;color:#ddd;font-size:13px;user-select:none}
-.switch-line input{accent-color:var(--red);width:18px;height:18px}
-.row-actions{display:flex;gap:11px;flex-wrap:wrap;margin-top:18px}
-.btn{border:1px solid #454545;background:#303030;border-radius:4px;color:#fff;padding:14px 18px;font-weight:750;font-size:14px;min-height:48px}
-.btn:disabled{opacity:.4;cursor:not-allowed}.btn.ghost{background:transparent}.btn.primary{background:var(--red);border-color:var(--red);flex:1}.btn.primary:hover{background:#f01b24}
-.tip{margin-top:18px;color:#9b9b9b;font-size:12px;line-height:1.8}
-#message{position:fixed;left:18px;right:18px;bottom:max(20px,env(safe-area-inset-bottom));padding:14px 16px;border-radius:6px;background:#333;border:1px solid #575757;font-size:14px;text-align:center;box-shadow:0 14px 40px #0008;display:none;z-index:8}
-#message.error{background:#4a2224;border-color:#913b42}
-.empty{padding:34px 20px;border:1px dashed #414141;background:#202020;border-radius:9px;text-align:center;color:var(--dim);font-size:14px}
-footer{text-align:center;color:#686868;font-size:12px;padding:26px 10px 0}
-@media(min-width:900px){main{max-width:1120px}.sources{grid-template-columns:repeat(2,minmax(0,1fr))}.empty{grid-column:1/-1}.hero{padding-top:40px}.row-actions .primary{flex:0 1 320px}} 
-@media(max-width:400px){header{height:64px}.brand{font-size:22px}main{padding:0 16px 60px}.hero{padding-top:36px}.source{padding:14px}.row-actions{flex-direction:column}.row-actions .btn{width:100%}}
+:root{color-scheme:dark;--bg:#141414;--panel:#202020;--text:#fff;--dim:#b3b3b3;--red:#e50914;--line:#383838;font-family:system-ui,"Microsoft YaHei",sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}button,input,textarea{font:inherit}button{cursor:pointer}header{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,20px);border-bottom:1px solid var(--line)}.brand{font-size:28px;font-weight:800;color:var(--red)}.tag,.counter,.tip,footer{color:var(--dim);font-size:13px}main{max-width:1440px;margin:auto;padding:40px 5vw 100px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px 40px;align-items:start}.hero{grid-column:1/-1;padding:0 0 30px;border-bottom:1px solid var(--line)}.eyebrow{color:var(--dim);font-size:13px}h1{font-size:clamp(30px,4vw,48px);margin:8px 0;letter-spacing:-1px}.hero p{color:var(--dim);line-height:1.7;margin:0}.status{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:13px}.dot{width:8px;height:8px;border-radius:50%;background:#888}.dot.ready{background:#68c99b}.section-head{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}.section-head h2{margin:0;font-size:22px}.tabs{grid-column:1;display:grid;gap:8px;align-self:start}.tabs .btn{text-align:left;background:#202020}.tabs .btn[aria-selected=true]{background:#333;border-left:4px solid var(--red)}.batch-panel{grid-column:1;grid-row:4}.sources{grid-column:2;grid-row:3/span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.source{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;min-width:0}.source-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.source-index{color:var(--dim);font-size:13px}.field{display:block;margin-bottom:16px}.field span{display:block;font-size:13px;color:var(--dim);margin-bottom:8px}input[type=text],input[type=url],textarea{width:100%;min-height:46px;padding:12px;background:#141414;color:#fff;border:1px solid #454545;border-radius:6px;outline:none}textarea{resize:vertical}input:focus,textarea:focus{border-color:#fff}.switch-line{display:flex;align-items:center;gap:8px;font-size:13px}.switch-line input{accent-color:var(--red);width:18px;height:18px}.btn,.del{border:1px solid #454545;background:#303030;color:#fff;border-radius:6px;padding:12px 16px;min-height:44px}.del{font-size:12px;min-height:34px;padding:6px 12px}.btn.primary{background:var(--red);border-color:var(--red);font-weight:700}.btn:disabled{opacity:.4}.row-actions{display:flex;gap:12px;flex-wrap:wrap}.save-actions{grid-column:2;justify-content:flex-end}.empty{grid-column:1/-1;border:1px dashed #444;border-radius:10px;padding:48px 20px;text-align:center;color:var(--dim)}.tip,footer{grid-column:1/-1;line-height:1.8}footer{border-top:1px solid var(--line);padding-top:20px}#message{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);max-width:90vw;padding:16px 24px;background:#333;border:1px solid #555;border-radius:8px;display:none;z-index:8}#message.error{background:#54282b}@media(max-width:900px){main{display:flex;flex-direction:column;padding:24px 20px 60px;gap:18px}main>*{width:100%}.tabs{display:flex}.tabs .btn{flex:1;text-align:center}.sources{grid-template-columns:1fr}.save-actions .btn{flex:1}.hero{padding-bottom:22px}header{height:64px}.source{padding:16px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -48,12 +15,12 @@ footer{text-align:center;color:#686868;font-size:12px;padding:26px 10px 0}
 <section class="hero">
 <div class="eyebrow">私人影视配置</div>
 <h1>我的影视片源</h1>
-<p>将电影、电视剧资源地址粘贴到下方，保存后自动同步到电视。无需账号，无需云端后台。</p>
+<p>统一管理点播接口与直播列表，保存后自动同步至电视。</p>
 <div class="status"><span id="statusDot" class="dot"></span><span id="statusText">正在连接电视…</span></div>
 </section>
 <div class="section-head"><h2>片源管理</h2><span class="counter" id="counter">0 / 5</span></div>
-<div class="row-actions"><button class="btn" id="vodTab">点播</button><button class="btn" id="liveTab">直播</button></div><div class="source" style="margin:14px 0"><label class="field"><span>批量导入 · 每行一个网址或 名称,网址</span><textarea id="batch" rows="4" style="width:100%;background:#161616;color:white;border:1px solid #444;padding:12px;border-radius:4px" placeholder="粘贴多行地址"></textarea></label><button class="btn" id="batchAdd">批量添加</button></div><div class="sources" id="sources"><div class="empty">正在读取电视上的片源…</div></div>
-<div class="row-actions">
+<div class="tabs" role="tablist"><button class="btn" id="vodTab" role="tab">点播源</button><button class="btn" id="liveTab" role="tab">直播源</button></div><div class="source batch-panel"><label class="field"><span>批量导入 · 每行一个网址或 名称,网址</span><textarea id="batch" rows="4" style="width:100%;background:#161616;color:white;border:1px solid #444;padding:12px;border-radius:4px" placeholder="粘贴多行地址"></textarea></label><button class="btn" id="batchAdd">批量添加</button></div><div class="sources" id="sources"><div class="empty">正在读取电视上的片源…</div></div>
+<div class="row-actions save-actions">
 <button id="add" type="button" class="btn ghost">＋ 添加片源</button>
 <button id="save" type="button" class="btn primary">保存并同步到电视</button>
 </div>
@@ -87,7 +54,7 @@ function field(label,value,type,placeholder,onInput){
  wrapper.appendChild(title);wrapper.appendChild(input);return wrapper;
 }
 function render(){
- nodes.textContent="";counter.textContent=visible().length+" / "+limit();add.disabled=!loaded||visible().length>=limit();document.getElementById("vodTab").style.borderColor=kind==="vod"?"#e50914":"#454545";document.getElementById("liveTab").style.borderColor=kind==="live"?"#e50914":"#454545";
+ document.getElementById("vodTab").setAttribute("aria-selected",kind==="vod");document.getElementById("liveTab").setAttribute("aria-selected",kind==="live");nodes.textContent="";counter.textContent=visible().length+" / "+limit();add.disabled=!loaded||visible().length>=limit();document.getElementById("vodTab").style.borderColor=kind==="vod"?"#e50914":"#454545";document.getElementById("liveTab").style.borderColor=kind==="live"?"#e50914":"#454545";
  if(!visible().length){var empty=document.createElement("div");empty.className="empty";empty.textContent="还没有片源，点击下方「添加片源」开始。";nodes.appendChild(empty);}
  visible().forEach(function(item,i){
   var card=document.createElement("div");card.className="source";
