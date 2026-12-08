@@ -1038,7 +1038,7 @@ class PlayerActivity : Activity() {
         }
         super.finish()
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        overridePendingTransition(R.anim.player_return_enter, R.anim.player_return_exit)
     }
 
     override fun onStart() {
