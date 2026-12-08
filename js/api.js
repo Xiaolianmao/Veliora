@@ -1,3 +1,16 @@
+async function fetchSourceResponse(url, headers, signal) {
+    if (!window.AndroidTV && /^https:\/\//i.test(url)) {
+        try {
+            const direct = await fetch(url, {headers, signal, credentials:'omit', referrerPolicy:'no-referrer'});
+            if (direct.ok) return direct;
+        } catch (e) { if(signal?.aborted) throw e; }
+    }
+    const base = PROXY_URL + encodeURIComponent(url);
+    const target = window.ProxyAuth?.addAuthToProxyUrl ? await window.ProxyAuth.addAuthToProxyUrl(base) : base;
+    const response = await fetch(target, {headers, signal});
+    if (!response.ok) throw new Error('HTTP '+response.status);
+    return response;
+}
 // 改进的API请求处理函数
 async function handleApiRequest(url) {
     const customApi = url.searchParams.get('customApi') || '';
@@ -30,14 +43,7 @@ async function handleApiRequest(url) {
             
             try {
                 // 添加鉴权参数到代理URL
-                const proxiedUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
-                    await window.ProxyAuth.addAuthToProxyUrl(PROXY_URL + encodeURIComponent(apiUrl)) :
-                    PROXY_URL + encodeURIComponent(apiUrl);
-                    
-                const response = await fetch(proxiedUrl, {
-                    headers: API_CONFIG.search.headers,
-                    signal: controller.signal
-                });
+                const response = await fetchSourceResponse(apiUrl, API_CONFIG.search.headers, controller.signal);
                 
                 clearTimeout(timeoutId);
                 
@@ -119,14 +125,7 @@ async function handleApiRequest(url) {
             
             try {
                 // 添加鉴权参数到代理URL
-                const proxiedUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
-                    await window.ProxyAuth.addAuthToProxyUrl(PROXY_URL + encodeURIComponent(detailUrl)) :
-                    PROXY_URL + encodeURIComponent(detailUrl);
-                    
-                const response = await fetch(proxiedUrl, {
-                    headers: API_CONFIG.detail.headers,
-                    signal: controller.signal
-                });
+                const response = await fetchSourceResponse(detailUrl, API_CONFIG.detail.headers, controller.signal);
                 
                 clearTimeout(timeoutId);
                 
@@ -228,14 +227,7 @@ async function handleCustomApiSpecialDetail(id, customApi) {
         const timeoutId = setTimeout(() => controller.abort(), 10000);
         
         // 添加鉴权参数到代理URL
-        const proxiedUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
-            await window.ProxyAuth.addAuthToProxyUrl(PROXY_URL + encodeURIComponent(detailUrl)) :
-            PROXY_URL + encodeURIComponent(detailUrl);
-            
-        // 获取详情页HTML
-        const response = await fetch(proxiedUrl, {
-            signal: controller.signal
-        });
+        const response = await fetchSourceResponse(detailUrl, undefined, controller.signal);
         
         clearTimeout(timeoutId);
         
@@ -292,14 +284,7 @@ async function handleSpecialSourceDetail(id, sourceCode) {
         const timeoutId = setTimeout(() => controller.abort(), 10000);
         
         // 添加鉴权参数到代理URL
-        const proxiedUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
-            await window.ProxyAuth.addAuthToProxyUrl(PROXY_URL + encodeURIComponent(detailUrl)) :
-            PROXY_URL + encodeURIComponent(detailUrl);
-            
-        // 获取详情页HTML
-        const response = await fetch(proxiedUrl, {
-            signal: controller.signal
-        });
+        const response = await fetchSourceResponse(detailUrl, undefined, controller.signal);
         
         clearTimeout(timeoutId);
         
@@ -379,13 +364,7 @@ async function handleAggregatedSearch(searchQuery) {
             );
             
             // 添加鉴权参数到代理URL
-            const proxiedUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
-                await window.ProxyAuth.addAuthToProxyUrl(PROXY_URL + encodeURIComponent(apiUrl)) :
-                PROXY_URL + encodeURIComponent(apiUrl);
-            
-            const fetchPromise = fetch(proxiedUrl, {
-                headers: API_CONFIG.search.headers
-            });
+            const fetchPromise = fetchSourceResponse(apiUrl, API_CONFIG.search.headers, AbortSignal.timeout(8000));
             
             const response = await Promise.race([fetchPromise, timeoutPromise]);
             
@@ -473,17 +452,17 @@ async function handleAggregatedSearch(searchQuery) {
 // 处理多个自定义API源的聚合搜索
 async function handleMultipleCustomSearch(searchQuery, customApiUrls) {
     // 解析自定义API列表
-    const apiUrls = customApiUrls.split(CUSTOM_API_CONFIG.separator)
+    const apiUrls = [...new Set(customApiUrls.split(CUSTOM_API_CONFIG.separator)
         .map(url => url.trim())
         .filter(url => url.length > 0 && /^https?:\/\//.test(url))
-        .slice(0, CUSTOM_API_CONFIG.maxSources);
+        )];
     
     if (apiUrls.length === 0) {
         throw new Error('没有提供有效的自定义API地址');
     }
     
     // 为每个API创建搜索请求
-    const searchPromises = apiUrls.map(async (apiUrl, index) => {
+    const searchOne = async (apiUrl, index) => {
         try {
             const fullUrl = `${apiUrl}${API_CONFIG.search.path}${encodeURIComponent(searchQuery)}`;
             
@@ -493,13 +472,7 @@ async function handleMultipleCustomSearch(searchQuery, customApiUrls) {
             );
             
             // 添加鉴权参数到代理URL
-            const proxiedUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
-                await window.ProxyAuth.addAuthToProxyUrl(PROXY_URL + encodeURIComponent(fullUrl)) :
-                PROXY_URL + encodeURIComponent(fullUrl);
-            
-            const fetchPromise = fetch(proxiedUrl, {
-                headers: API_CONFIG.search.headers
-            });
+            const fetchPromise = fetchSourceResponse(fullUrl, API_CONFIG.search.headers, AbortSignal.timeout(8000));
             
             const response = await Promise.race([fetchPromise, timeoutPromise]);
             
@@ -526,11 +499,11 @@ async function handleMultipleCustomSearch(searchQuery, customApiUrls) {
             console.warn(`自定义API ${index+1} 搜索失败:`, error);
             return []; // 返回空数组表示该源搜索失败
         }
-    });
+    };
     
     try {
-        // 并行执行所有搜索请求
-        const resultsArray = await Promise.all(searchPromises);
+        const resultsArray = [];
+        for(let i=0;i<apiUrls.length;i+=4) resultsArray.push(...await Promise.all(apiUrls.slice(i,i+4).map((url,k)=>searchOne(url,i+k))));
         
         // 合并所有结果
         let allResults = [];
@@ -580,9 +553,9 @@ async function handleMultipleCustomSearch(searchQuery, customApiUrls) {
     const originalFetch = window.fetch;
     
     window.fetch = async function(input, init) {
-        const requestUrl = typeof input === 'string' ? new URL(input, window.location.origin) : input.url;
+        const requestUrl = new URL(typeof input === 'string' ? input : (input.url || input.href), window.location.origin);
         
-        if (requestUrl.pathname.startsWith('/api/')) {
+        if (requestUrl.origin === window.location.origin && requestUrl.pathname.startsWith('/api/')) {
             if (window.isPasswordProtected && window.isPasswordVerified) {
                 if (window.isPasswordProtected() && !window.isPasswordVerified()) {
                     return;

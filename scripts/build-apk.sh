@@ -90,13 +90,8 @@ ok "密码门已中和（内部哈希: ${HASH:0:12}…）"
 # ---------------------------------------------------------------
 KEYSTORE="$ANDROID_DIR/keystore/veliora.jks"
 if [ ! -f "$KEYSTORE" ]; then
-  info "生成自签名 keystore（仅本机使用）..."
-  mkdir -p "$(dirname "$KEYSTORE")"
-  "$JAVA_HOME/bin/keytool" -genkeypair -v \
-    -keystore "$KEYSTORE" -storepass veliora -keypass veliora \
-    -alias veliora -keyalg RSA -keysize 2048 -validity 36500 \
-    -dname "CN=Veliora, OU=Local, O=Veliora, C=CN" >/dev/null 2>&1
-  ok "keystore 已生成: $KEYSTORE"
+  error "缺少永久签名密钥，请从安全备份恢复"
+  exit 1
 fi
 
 # ---------------------------------------------------------------

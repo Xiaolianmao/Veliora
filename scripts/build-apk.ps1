@@ -92,12 +92,7 @@ Ok "密码门已中和 (内部哈希: $($hash.Substring(0,12))...)"
 # ---------------------------------------------------------------
 $keystore = Join-Path $AndroidDir 'keystore\veliora.jks'
 if (-not (Test-Path $keystore)) {
-    Info '生成自签名 keystore (仅本机使用)...'
-    New-Item -ItemType Directory -Force (Split-Path $keystore) | Out-Null
-    # 经 cmd 调用: keytool 的进度信息走 stderr, 直接调用会被 PS5.1 包装成错误
-    & cmd /c "`"$jdk\bin\keytool.exe`" -genkeypair -keystore `"$keystore`" -storepass veliora -keypass veliora -alias veliora -keyalg RSA -keysize 2048 -validity 36500 -dname `"CN=Veliora, OU=Local, O=Veliora, C=CN`" >nul 2>&1"
-    if (-not (Test-Path $keystore)) { Fail 'keystore 生成失败' }
-    Ok "keystore 已生成: $keystore"
+    Fail '缺少永久签名密钥，请从安全备份恢复'
 }
 
 # ---------------------------------------------------------------

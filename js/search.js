@@ -1,16 +1,3 @@
-async function fetchSourceResponse(url, headers, signal) {
-    if (!window.AndroidTV && /^https:\/\//i.test(url)) {
-        try {
-            const direct = await fetch(url, {headers, signal, credentials:'omit', referrerPolicy:'no-referrer'});
-            if (direct.ok) return direct;
-        } catch (e) { if(signal.aborted) throw e; }
-    }
-    const base = PROXY_URL + encodeURIComponent(url);
-    const target = window.ProxyAuth?.addAuthToProxyUrl ? await window.ProxyAuth.addAuthToProxyUrl(base) : base;
-    const response = await fetch(target, {headers, signal});
-    if (!response.ok) throw new Error('HTTP '+response.status);
-    return response;
-}
 // 单个源搜索超时，取自 config.js 的聚合搜索配置
 const SEARCH_TIMEOUT = (typeof AGGREGATED_SEARCH_CONFIG !== 'undefined' && AGGREGATED_SEARCH_CONFIG.timeout) || 8000;
 

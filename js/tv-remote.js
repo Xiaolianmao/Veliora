@@ -991,10 +991,7 @@
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeout);
         try {
-            const base = PROXY + encodeURIComponent(url);
-            const target = window.ProxyAuth && window.ProxyAuth.addAuthToProxyUrl
-                ? await window.ProxyAuth.addAuthToProxyUrl(base) : base;
-            const res = await fetch(target, { signal: controller.signal });
+            const res = await fetchSourceResponse(url, undefined, controller.signal);
             if (!res.ok) return '';
             return await res.text();
         } catch (e) {
