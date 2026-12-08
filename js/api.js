@@ -1,3 +1,12 @@
+function extractSourceEpisodes(source) {
+    if(typeof source!=='string')return [];
+    return source.split('#').map(ep=>{
+        const value=ep.trim();
+        if(/^https?:\/\//i.test(value))return value;
+        const separator=value.indexOf('$');
+        return separator>=0?value.slice(separator+1).trim():'';
+    }).filter(url=>/^https?:\/\/[^\s/]+/i.test(url));
+}
 function sourceTimeoutSignal(ms) {
     if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
     const controller = new AbortController();
@@ -153,25 +162,18 @@ async function handleApiRequest(url) {
                 // 提取播放地址
                 let episodes = [];
                 
-                if (videoDetail.vod_play_url) {
+                if (typeof videoDetail.vod_play_url === 'string') {
                     // 分割不同播放源
                     const playSources = videoDetail.vod_play_url.split('$$$');
 
                     // 从单条线路中提取集数URL
-                    const extractEpisodes = (source) => source.split('#').map(ep => {
-                        const value=ep.trim();
-                        if(value.startsWith('https://')||value.startsWith('http://'))return value;
-                        const separator=value.indexOf('$');
-                        return separator>=0?value.slice(separator+1).trim():'';
-                    }).filter(url => url && (url.startsWith('http://') || url.startsWith('https://')));
-
                     // 优先选择含 m3u8 直链的线路（部分源把网页播放器放第一条、m3u8放后面），
                     // 找不到则回退到第一条有效线路
                     let fallback = [];
                     for (const source of playSources) {
-                        const eps = extractEpisodes(source);
+                        const eps = extractSourceEpisodes(source);
                         if (eps.length === 0) continue;
-                        if (eps.some(url => url.includes('.m3u8'))) {
+                        if (eps.some(url => /\.m3u8(?:[?#]|$)/i.test(url))) {
                             episodes = eps;
                             break;
                         }

@@ -77,3 +77,9 @@ assert.equal(vm.runInContext('count',releaseContext),2);
 assert.equal(vm.runInContext('art===null&&currentHls===null&&progressSaveInterval===null',releaseContext),true);
 
 assert.match(tv,/params\.set\('customDetail',custom\.detail\)/);
+
+const episodeContext=vm.createContext({});
+vm.runInContext(apiTextForEpisodes(),episodeContext);
+function apiTextForEpisodes(){const s=fs.readFileSync('js/api.js','utf8');return s.slice(0,s.indexOf('function sourceTimeoutSignal'));}
+assert.equal(vm.runInContext('extractSourceEpisodes("第一集$https://example.com/a.m3u8?token=$abc")[0]',episodeContext),'https://example.com/a.m3u8?token=$abc');
+assert.equal(vm.runInContext('extractSourceEpisodes(null).length',episodeContext),0);
