@@ -421,6 +421,7 @@
     }
 
     function goBack() {
+        if (state.view === 'detail') { if (!popView()) showView('home'); return; }
         confirmExit();
     }
 
@@ -476,7 +477,7 @@
             }));
             return;
         }
-        confirmExit();   // 所有主功能页面统一退出确认
+        goBack();   // 详情逐级返回，主页面退出确认
     };
 
     // 首页按返回不直接退 App：遥控器上返回键很容易多按一下，先弹确认。
@@ -996,14 +997,15 @@
     }
 
     // 走后端代理取文本（联想接口都不带 CORS 头，且 App 内需带鉴权参数）
-    async function fetchProxyText(url, timeout = 6000) {
+    async function fetchProxyText(url, timeout = 6000, strict = false) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeout);
         try {
             const res = await fetchSourceResponse(url, undefined, controller.signal);
-            if (!res.ok) return '';
+            if (!res.ok) throw Error('HTTP '+res.status);
             return await res.text();
         } catch (e) {
+            if(strict)throw e;
             return '';
         } finally { clearTimeout(timer); }
     }
@@ -2606,11 +2608,13 @@
         const perSource=new Map();
         for(const s of sources){const hit=saved[s.url];if(hit&&Array.isArray(hit.items)&&Date.now()-hit.time<604800000)perSource.set(s.url,hit.items);}
         let completed=0, publishTimer=null, publishedRevision=-1, revision=0;
+        const failures=[];
+        const emptyStatus=()=>!sources.length?'未启用直播源，请在设置中启用。':failures.length?'未加载频道：'+failures.join('；'):'直播源已连接，但没有可识别的频道。';
         const publish=()=>{
             clearTimeout(publishTimer);publishTimer=null;
             if(generation!==liveGeneration)return;
             if(publishedRevision===revision){
-                if(state.view==='live'&&completed===sources.length)document.getElementById('liveStatus').textContent=liveCache.length?'共 '+liveCache.filter(c=>liveGroup==='全部'||c.category===liveGroup).length+' 个频道':'暂无频道，请检测直播源。';
+                if(state.view==='live'&&completed===sources.length)document.getElementById('liveStatus').textContent=liveCache.length?'共 '+liveCache.filter(c=>liveGroup==='全部'||c.category===liveGroup).length+' 个频道':emptyStatus();
                 return;
             }
             publishedRevision=revision;
@@ -2638,13 +2642,14 @@
             if(generation!==liveGeneration)return;
             const hit=saved[s.url];
             if(!force&&hit&&Array.isArray(hit.items)&&Date.now()-hit.time<900000){completed++;schedulePublish();return;}
-            let items=[];try{items=parseLiveList(await fetchProxyText(s.url,8000));}catch(e){}
+            let items=[];try{items=parseLiveList(await fetchProxyText(s.url,15000,true));if(!items.length)failures.push((s.name||'直播源')+'：列表为空或格式不支持');}catch(e){failures.push((s.name||'直播源')+'：'+(e.name==='AbortError'?'连接超时':e.message||'连接失败'));}
             if(generation!==liveGeneration)return;
             if(items.length){perSource.set(s.url,items);saved[s.url]={time:Date.now(),items};revision++;}
             completed++;schedulePublish();
         });
         if(generation!==liveGeneration){clearTimeout(publishTimer);return;}
         publish();liveBusy=false;liveUpdatedAt=Date.now();
+        if(state.view==='live'&&!liveCache.length)document.getElementById('liveStatus').textContent=emptyStatus();
         try{const active=Object.fromEntries(sources.filter(s=>saved[s.url]).map(s=>[s.url,saved[s.url]]));const serialized=JSON.stringify(active);if(serialized.length<1800000)localStorage.setItem(storageKey,serialized);}catch(e){}
         if(liveCache.length)enrichLiveLogos(liveCache,generation);
     }

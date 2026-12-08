@@ -48,7 +48,7 @@ assert.match(tv,/function canFocus\(el\)/);assert.match(tv,/if\(!?e\.repeat|if \
 
 assert.doesNotMatch(tv,/\.slice\(0,10\)/);assert.doesNotMatch(fs.readFileSync('mobile-config.html','utf8'),/function limit\(/);assert.doesNotMatch(fs.readFileSync('android/app/src/main/java/org/veliora/television/LocalConfigServer.kt','utf8'),/sources\.length\(\) > 60|liveCount > 10/);console.log('PASS: no fixed source count caps');
 
-assert.match(tv,/function goBack\(\) \{\s*confirmExit\(\)/);assert.match(html,/guangyu-wordmark\.svg/);console.log("PASS: direct exit confirmation and brand wordmark");
+assert.match(tv,/function goBack\(\) \{\s*if \(state.view === 'detail'\) \{ if \(!popView\(\)\) showView\('home'\); return; \}\s*confirmExit\(\)/);assert.match(html,/guangyu-wordmark\.svg/);console.log("PASS: detail back navigation and brand wordmark");
 
 assert.doesNotMatch(fs.readFileSync('js/api.js','utf8'),/CUSTOM_API_CONFIG\.maxSources/);
 assert.match(tv,/Date\.now\(\)-liveUpdatedAt<900000/);
@@ -83,3 +83,5 @@ vm.runInContext(apiTextForEpisodes(),episodeContext);
 function apiTextForEpisodes(){const s=fs.readFileSync('js/api.js','utf8');return s.slice(0,s.indexOf('function sourceTimeoutSignal'));}
 assert.equal(vm.runInContext('extractSourceEpisodes("第一集$https://example.com/a.m3u8?token=$abc")[0]',episodeContext),'https://example.com/a.m3u8?token=$abc');
 assert.equal(vm.runInContext('extractSourceEpisodes(null).length',episodeContext),0);
+
+assert.match(tv,/fetchProxyText\(s.url,15000,true\)/);assert.match(tv,/列表为空或格式不支持/);
