@@ -344,4 +344,4 @@ img { -webkit-user-drag: none; }
 @keyframes veliora-screen-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.tv-view.active{animation:none!important}}
 
-.tv-logo img.tv-wordmark{width:clamp(55px,4.5vw,80px);height:auto;object-fit:contain;flex:none}
+.tv-logo img.tv-wordmark{width:clamp(60px,4.8vw,86px);height:auto;object-fit:contain;flex:none;aspect-ratio:112/52}
