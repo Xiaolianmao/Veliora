@@ -68,3 +68,10 @@ assert.match(tv,/revision\+\+/);
 
 assert.match(tv,/pending.size<2/);
 assert.match(tv,/await draw\(HOME_ROWS\[i\],items\|\|\[\]\)/);
+
+const playerText=fs.readFileSync('js/player.js','utf8');
+const releaseCode=playerText.slice(playerText.indexOf('function releaseWebPlayback()'),playerText.indexOf("window.addEventListener('pagehide'"));
+const releaseContext=vm.createContext({clearInterval:()=>{}});
+vm.runInContext('let count=0,progressSaveInterval=1,currentHls={destroy(){count++}},art={destroy(){count++}};'+releaseCode+';releaseWebPlayback();releaseWebPlayback();',releaseContext);
+assert.equal(vm.runInContext('count',releaseContext),2);
+assert.equal(vm.runInContext('art===null&&currentHls===null&&progressSaveInterval===null',releaseContext),true);
