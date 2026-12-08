@@ -47,3 +47,5 @@ assert.match(tv,/mobile-config\.html\?mode=web/);assert.match(fs.readFileSync('m
 assert.match(tv,/function canFocus\(el\)/);assert.match(tv,/if\(!?e\.repeat|if \(!e\.repeat/);assert.match(tv,/current!==entryFocus/);console.log('PASS: remote focus scope and repeat protection');
 
 assert.doesNotMatch(tv,/\.slice\(0,10\)/);assert.doesNotMatch(fs.readFileSync('mobile-config.html','utf8'),/function limit\(/);assert.doesNotMatch(fs.readFileSync('android/app/src/main/java/org/veliora/television/LocalConfigServer.kt','utf8'),/sources\.length\(\) > 60|liveCount > 10/);console.log('PASS: no fixed source count caps');
+
+assert.match(tv,/function goBack\(\) \{\s*confirmExit\(\)/);assert.match(html,/guangyu-wordmark\.svg/);console.log("PASS: direct exit confirmation and brand wordmark");

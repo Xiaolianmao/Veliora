@@ -421,24 +421,7 @@
     }
 
     function goBack() {
-        // 发现页深处按返回：弹出半透明筛选浮层，网格位置不动；
-        // 浮层里再按返回＝离开发现页回主页（收起浮层不改筛选：在最下排按「下」）
-        if (state.view === 'discover' && current && current.closest('#discResults')) {
-            filterGate.open();
-            return;
-        }
-        // 搜索页：焦点深入结果时第一次返回先跳回键盘区，再按一次才退出
-        // 拼音候选栏里按返回：回到键盘接着打，不离开搜索页
-        if (state.view === 'search' && current && current.closest('#pyCands')) {
-            setFocus(pyFallbackFocus());
-            return;
-        }
-        if (state.view === 'search' && current && current.closest('#searchResults')) {
-            smoothScrollTo(document.getElementById('viewSearch'), 0);
-            setFocus(document.querySelector('#keyboard .key'));
-            return;
-        }
-        popView();
+        confirmExit();
     }
 
     // 回到上一页；栈空时（首页）无处可退，返回 false
@@ -486,14 +469,14 @@
     window.tvBack = function () {
         const busy = optGate.active || promptGate.active || filterGate.active ||
             pwGate.active || loadingGate.isUp();
-        if (busy || navStack.length) {
+        if (busy) {
             // 交给上面那条统一链路：该关弹层的关弹层，该逐级返回的逐级返回
             document.dispatchEvent(new KeyboardEvent('keydown', {
                 key: 'Backspace', keyCode: 8, bubbles: true, cancelable: true
             }));
             return;
         }
-        confirmExit();   // 首页且无处可退，才问要不要退出
+        confirmExit();   // 所有主功能页面统一退出确认
     };
 
     // 首页按返回不直接退 App：遥控器上返回键很容易多按一下，先弹确认。
