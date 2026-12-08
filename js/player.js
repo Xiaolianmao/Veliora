@@ -262,7 +262,9 @@ function initializePageContent() {
     });
 
     // 视频暂停时也保存
+    let attempts = 0;
     const waitForVideo = setInterval(() => {
+        if (++attempts > 50) { clearInterval(waitForVideo); return; }
         if (art && art.video) {
             art.video.addEventListener('pause', saveCurrentProgress);
 
@@ -621,17 +623,29 @@ function setupQualitySelector(hls) {
     });
 }
 
+function releaseWebPlayback() {
+    clearInterval(progressSaveInterval);
+    progressSaveInterval = null;
+    const oldHls = currentHls;
+    currentHls = null;
+    if (oldHls) { try { oldHls.destroy(); } catch (e) {} }
+    const oldArt = art;
+    art = null;
+    if (oldArt) { try { oldArt.destroy(); } catch (e) {} }
+}
+window.addEventListener('pagehide', event => {
+    if (event.persisted) return;
+    try { saveCurrentProgress(); } finally { releaseWebPlayback(); }
+});
+
 // 初始化播放器
 function initPlayer(videoUrl) {
     if (!videoUrl) {
         return
     }
 
-    // 销毁旧实例
-    if (art) {
-        art.destroy();
-        art = null;
-    }
+    // 销毁旧实例及独立的流媒体资源
+    releaseWebPlayback();
 
     // 配置HLS.js选项
     const hlsConfig = {
