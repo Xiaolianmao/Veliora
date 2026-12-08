@@ -988,6 +988,7 @@ class PlayerActivity : Activity() {
                 if (playerView.isControllerFullyVisible) {
                     playerView.hideController()
                 } else {
+                    commitSeek()
                     saveProgress()
                     finish()
                 }
@@ -1023,10 +1024,27 @@ class PlayerActivity : Activity() {
 
     // ---------- 生命周期 ----------
 
+    private var exitingPlayer = false
+
+    override fun finish() {
+        if (exitingPlayer) return
+        exitingPlayer = true
+        // Detach the video surface before the window transition; keep release in onStop.
+        cancelPending()
+        if (::playerView.isInitialized) {
+            playerView.hideController()
+            playerView.player = null
+            playerView.visibility = View.INVISIBLE
+        }
+        super.finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
     override fun onStart() {
         super.onStart()
         // episodes 为空时 onCreate 已 finish()，playerView 也没建起来，不能碰
-        if (player == null && episodes.isNotEmpty()) initPlayer()
+        if (!exitingPlayer && player == null && episodes.isNotEmpty()) initPlayer()
     }
 
     override fun onResume() {
@@ -1037,8 +1055,10 @@ class PlayerActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        commitSeek()      // 攒着没提交的快进要先落点，否则存的是旧进度
-        saveProgress()
+        if (!exitingPlayer) {
+            commitSeek()
+            saveProgress()
+        }
         val exo = player ?: return
         resumePlayWhenReady = exo.playWhenReady
         exo.pause()

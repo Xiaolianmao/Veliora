@@ -362,6 +362,8 @@ class MainActivity : Activity() {
                 },
                 REQ_PLAYER
             )
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
         }
     }
 
@@ -440,6 +442,7 @@ class MainActivity : Activity() {
         flushPlaybackReport()   // onActivityResult 早于这里，那时 WebView 还是暂停态
         webView.requestFocus()
         webView.invalidate()   // 个别电视机型回前台后不自动重绘
+        webView.postOnAnimation { if (resumed) { webView.requestLayout(); webView.invalidate() } }
         // 从别的 App 回来时渲染进程可能已经没了：先探活，死了就换新的，别把黑屏摆在用户面前
         if (pageReady) evalGuarded("'ok';")
     }
