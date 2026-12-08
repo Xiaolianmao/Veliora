@@ -2117,22 +2117,23 @@
     // 与电视同局域网的手机可扫码管理片源；数据直接同步本机 localStorage。
     async function openPhoneConfiguration() {
         if (!window.AndroidTV || !window.AndroidTV.phoneConfigInfo) {
-            toast('请在安卓电视安装版中使用手机扫码配置');
+            toast('请在安卓电视安装版中使用局域网配置');
             return;
         }
         let info;
         try { info = JSON.parse(window.AndroidTV.phoneConfigInfo()); }
         catch (e) { toast('启动扫码服务失败'); return; }
-        if (!info || info.error || !info.url || !info.qr) {
+        if (!info || info.error || !info.url || !info.qr || !info.desktopUrl || !info.code) {
             toast((info && info.error) || '电视网络暂不可用，请检查局域网');
             return;
         }
         await optGate.open(
-            '<div style="font-weight:800;font-size:1.35em;color:#fff;margin-bottom:12px">手机扫码配置片源</div>' +
+            '<div style="font-weight:800;font-size:1.35em;color:#fff;margin-bottom:12px">局域网片源管理</div>' +
             '<div style="display:flex;justify-content:center;margin:8px auto 10px">' +
             '<img style="width:200px;height:200px;max-height:39vh;background:#fff;padding:8px;border-radius:6px" src="' + esc(info.qr) + '" alt="片源管理二维码"></div>' +
-            '<div style="font-size:.75em;color:#bbb;line-height:1.6">手机与电视连接同一个局域网，扫码后粘贴片源网址并保存。<br>网页的视觉风格与 光屿 保持一致。</div>' +
-            '<div style="font-size:.65em;color:#aaa;margin-top:9px">' + esc(info.url.split('?')[0]) + '</div>',
+            '<div style="font-size:.75em;color:#bbb;line-height:1.6">手机扫码，或电脑浏览器打开下方地址并输入配对码。<br>电脑、手机与电视需连接同一局域网。</div>' +
+            '<div style="font-size:.85em;color:#fff;margin-top:9px">电脑访问：' + esc(info.desktopUrl) + '</div>' +
+            '<div style="font-size:.85em;color:#fff;margin-top:6px">配对码：' + esc(info.code) + '</div>',
             [{ text: '关闭', value: true }]);
     }
 
@@ -2142,7 +2143,7 @@
         liveCache = null;
         if (state.view === 'settings') renderSettings();
         if (state.view === 'live') renderLive(true);
-        toast('手机片源配置已同步');
+        toast('片源配置已同步');
     };
 
     async function checkVodSources(){
@@ -2180,7 +2181,7 @@
                 customDelMode ? 'warn' : (sel.has(key) ? 'on' : ''),
                 customDelMode ? 'close' : (sel.has(key) ? 'check' : null)));
         });
-        box.appendChild(chipBtn('手机扫码配置', openPhoneConfiguration, null, 'upload'));
+        box.appendChild(chipBtn('局域网配置', openPhoneConfiguration, null, 'upload'));
         box.appendChild(chipBtn('检测点播源', checkVodSources, null, 'check'));
         if (customs.length) {
             box.appendChild(chipBtn(customDelMode ? '完成' : '删除源', () => {
@@ -2573,14 +2574,14 @@
             fragment.appendChild(b);
         });
         box.appendChild(fragment);
-        document.getElementById('liveStatus').textContent = channels.length ? '共 '+channels.length+' 个频道' : '暂无频道，请在手机扫码配置中添加有效的直播列表。';
+        document.getElementById('liveStatus').textContent = channels.length ? '共 '+channels.length+' 个频道' : '暂无频道，请在局域网配置中添加有效的直播列表。';
     }
     async function renderLive(force=false) {
         const filters=document.getElementById('liveFilters');
         filters.textContent='';
         ['全部','央视','卫视','其他'].forEach(g=>filters.appendChild(chipBtn(g,()=>{liveGroup=g;renderLive();setFocus([...filters.children].find(x=>x.textContent===g),false);},g===liveGroup?'on':'')));
         filters.appendChild(chipBtn('刷新',()=>{renderLive(true);setFocus([...filters.children].find(x=>x.textContent.includes('刷新')),false);},null,'check'));
-        filters.appendChild(chipBtn('手机配置',openPhoneConfiguration,null,'upload'));
+        filters.appendChild(chipBtn('局域网配置',openPhoneConfiguration,null,'upload'));
         if(liveCache&&!force){renderLiveChannels();return;}
         if(liveBusy&&!force)return;
         liveBusy=true;
